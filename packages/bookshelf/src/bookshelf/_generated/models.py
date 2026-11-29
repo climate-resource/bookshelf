@@ -1424,6 +1424,7 @@ class ResourceType(StrEnum):
     document = "document"
     binary = "binary"
     figure = "figure"
+    gridded = "gridded"
 
 
 class RetryJobRequest(BaseModel):
@@ -2326,6 +2327,13 @@ class DataDictionaryEntry(BaseModel):
         Field(
             description="Closed set of allowed values for this column, each with a description",
             title="Controlled Vocabulary",
+        ),
+    ] = None
+    default: Annotated[
+        str | int | float | bool | None,
+        Field(
+            description="Value a picker over this column selects before the reader chooses one",
+            title="Default",
         ),
     ] = None
 

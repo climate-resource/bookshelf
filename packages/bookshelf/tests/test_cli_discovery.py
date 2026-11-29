@@ -179,6 +179,25 @@ def test_search_facets_spell_licenses_like_the_volume_fields(
     assert json.loads(result.stdout)["licenses"] == ["CC-BY-4.0"]
 
 
+def test_search_filters_by_the_gridded_type(monkeypatch: pytest.MonkeyPatch) -> None:
+    sent: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(200, json={**payloads.BOOK_LIST, "items": [], "total": 0})
+
+    monkeypatch.setattr(
+        "bookshelf._cli.discovery.BookshelfClient",
+        lambda url: BookshelfClient(url, auth=None, transport=httpx.MockTransport(handler)),
+    )
+    monkeypatch.setenv("BOOKSHELF_URL", API_URL)
+
+    result = runner.invoke(app, ["search", "--type", "gridded", "--json"])
+
+    assert result.exit_code == 0, result.output
+    assert sent[0].url.params["resource_type"] == "gridded"
+
+
 def test_search_accepts_the_license_spelling(monkeypatch: pytest.MonkeyPatch) -> None:
     row = _run_json(monkeypatch, "search", "--license", "CC-BY-4.0")
 

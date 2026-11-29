@@ -188,6 +188,9 @@ def test_serialise_path_infers_format_from_suffix(tmp_path: Path) -> None:
         "data.csv": "csv",
         "data.csv.gz": "csv.gz",
         "data.CSV": "csv",
+        "grid.nc": "nc",
+        "grid.nc4": "nc",
+        "grid.netcdf": "nc",
         "notebook.ipynb": None,
     }
     for name, expected in cases.items():

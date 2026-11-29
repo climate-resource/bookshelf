@@ -1,5 +1,6 @@
 """The SDK-owned types the public API returns in place of the generated models."""
 
+import json
 from pathlib import Path
 from typing import cast
 
@@ -7,10 +8,12 @@ import pytest
 
 from bookshelf import Book, BookEntry, ResourceType, Visibility
 from bookshelf._consume.volumes import Volume
+from bookshelf._core import ops
 from bookshelf._core.client import BookshelfClient
 from bookshelf._generated import models
-from bookshelf._records import Facets, identity, known_member, search_results
+from bookshelf._records import Facets, identity, known_member, resource_type, search_results
 from bookshelf.cache import ContentCache
+from tests import _core_payloads as payloads
 
 BOOK_ID = "0197a000-0000-7000-8000-0000000000b1"
 TRACKING_ID = "0197a000-0000-7000-8000-0000000000c1"
@@ -32,6 +35,69 @@ def test_an_unknown_server_value_is_kept_rather_than_refused(
     assert newer.value == "something-newer"
     assert newer == "something-newer"
     assert newer not in list(enum)
+
+
+def test_gridded_is_a_known_resource_type() -> None:
+    assert ResourceType("gridded") is ResourceType.GRIDDED
+    assert models.ResourceType("gridded") is models.ResourceType.gridded
+    assert known_member(models.ResourceType, "gridded") is models.ResourceType.gridded
+
+
+def test_an_unknown_resource_type_round_trips() -> None:
+    newer = ResourceType("made-up")
+
+    assert ResourceType(newer.value) == newer
+    assert str(newer) == "made-up"
+
+
+@pytest.mark.parametrize("value", ["gridded", "made-up"])
+def test_a_resource_of_any_type_parses(value: str) -> None:
+    payload = json.dumps({**payloads.RESOURCE_READ, "type": value})
+
+    resource = models.ResourceRead.model_validate_json(payload)
+
+    assert resource.type == value
+    assert resource_type(resource.type) == value
+    assert isinstance(resource_type(resource.type), ResourceType)
+
+
+def test_resource_type_accepts_a_plain_string() -> None:
+    assert resource_type("gridded") is ResourceType.GRIDDED
+    assert resource_type("made-up") == "made-up"
+
+
+def test_a_book_entry_list_holding_newer_types_reads() -> None:
+    items = [
+        {
+            "entry_id": BOOK_ID,
+            "name_in_book": name,
+            "tracking_id": TRACKING_ID,
+            "type": value,
+            "visibility": "public",
+        }
+        for name, value in (("grid", "gridded"), ("clip", "made-up"))
+    ]
+
+    parsed = ops.parse_list_book_entries(payloads.json_response(200, {"items": items}))
+
+    assert [resource_type(item.type) for item in parsed.items if item.type] == [
+        ResourceType.GRIDDED,
+        "made-up",
+    ]
+
+
+@pytest.mark.parametrize("value", ["gridded", "made-up"])
+def test_replay_and_preview_models_accept_any_type(value: str) -> None:
+    replay = models.ReplayResource.model_validate(
+        {"name": "grid", "hash": "sha256:" + "a" * 64, "type": value}
+    )
+    preview = models.PreviewResourceUpload.model_validate(
+        {"name": "grid", "hash": "sha256:" + "a" * 64, "type": value}
+    )
+
+    assert replay.type == value
+    assert preview.type == value
+    assert replay.model_dump(mode="json")["type"] == value
 
 
 def test_a_caller_supplied_value_must_be_known() -> None:

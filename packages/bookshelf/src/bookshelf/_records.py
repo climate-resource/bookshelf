@@ -44,6 +44,7 @@ class ResourceType(_OpenStrEnum):
     DOCUMENT = "document"
     BINARY = "binary"
     FIGURE = "figure"
+    GRIDDED = "gridded"
 
 
 class Visibility(_OpenStrEnum):
@@ -211,8 +212,8 @@ def discovery_text(discovery: BaseModel | None, field: str) -> str | None:
     return None if value is None else value.root
 
 
-def resource_type(value: StrEnum) -> ResourceType:
-    return ResourceType(value.value)
+def resource_type(value: str) -> ResourceType:
+    return ResourceType(str(value))
 
 
 def visibility(value: StrEnum) -> Visibility:

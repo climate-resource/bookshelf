@@ -10008,6 +10008,27 @@
             ],
             "title": "Controlled Vocabulary",
             "description": "Closed set of allowed values for this column, each with a description"
+          },
+          "default": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default",
+            "description": "Value a picker over this column selects before the reader chooses one"
           }
         },
         "type": "object",
@@ -15169,7 +15190,8 @@
           "tabular",
           "document",
           "binary",
-          "figure"
+          "figure",
+          "gridded"
         ],
         "title": "ResourceType",
         "description": "Type of resource data."

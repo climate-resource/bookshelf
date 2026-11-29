@@ -211,7 +211,7 @@ and an output credited to whoever derived it.
   The platform holds the resource already, so both come from it.
   Stating either is rejected rather than checked, because a recipe cannot know them in advance.
 - **A resource always declares its `type`**, which is never inferred from the file extension.
-  It is one of `tabular`, `timeseries`, `geospatial`, `document`, `binary` or `figure`,
+  It is one of `tabular`, `timeseries`, `geospatial`, `document`, `binary`, `figure` or `gridded`,
   the same set the platform registers a resource under,
   so a recipe that loads cannot name a type registration would refuse.
   This is the field that usually belongs under `defaults:`, because it does not move between books.

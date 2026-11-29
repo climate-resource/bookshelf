@@ -124,7 +124,7 @@ Options:
 - `--publisher <str>`: Publisher organisation.
 - `--licence, --license <str>`: SPDX licence identifier.
 - `--coverage-year <int>`: Year the volume's data must cover.
-- `--type <timeseries|geospatial|tabular|document|binary|figure>`: Resource type the volume contains.
+- `--type <timeseries|geospatial|tabular|document|binary|figure|gridded>`: Resource type the volume contains.
 - `--deprecated / --no-deprecated`: Restrict to deprecated or to active volumes. Omitted means both.
 - `--limit <int range>`: Maximum results.  \[default: 20; 1&lt;=x&lt;=1000]
 - `--offset <int range>`: Results to skip.  \[default: 0; x>=0]
@@ -237,7 +237,7 @@ Arguments:
 
 Options:
 
-- `--type <timeseries|geospatial|tabular|document|binary|figure>`: Resource type the file registers under. Never inferred from the name.  \[required]
+- `--type <timeseries|geospatial|tabular|document|binary|figure|gridded>`: Resource type the file registers under. Never inferred from the name.  \[required]
 - `--name <str>`: Resource name. Defaults to the file name, flattened.
 - `--description <str>`: What the file is.
 - `--tag <str>`: Catalogue tag. Repeatable.

@@ -13,8 +13,8 @@ Three shapes are produced from the resource ``type``:
   writer options (see :func:`_dataframe_to_parquet`).
 - ``figure`` -> **png**.
   A matplotlib figure is saved as a png master (see :func:`_figure_to_png`).
-- ``document`` / ``binary`` / ``geospatial`` -> **raw bytes**,
-  stored exactly as given (a ``.ipynb`` / ``.html`` / arbitrary blob).
+- ``document`` / ``binary`` / ``geospatial`` / ``gridded`` -> **raw bytes**,
+  stored exactly as given (a ``.ipynb`` / ``.html`` / ``.nc`` / arbitrary blob).
 
 Already-serialised ``bytes`` and ``Path`` inputs pass through unchanged.
 An advanced caller can therefore supply pre-encoded parquet.
@@ -121,7 +121,7 @@ def format_from_suffix(name: str) -> str | None:
 
     Managed uploads land at content-addressed keys with no suffix.
     The source filename is therefore the only place the format survives.
-    Only formats that the server's query engine can scan are claimed.
+    Only formats that the server reads are claimed.
     Anything else stays None.
     """
     lowered = name.lower()
@@ -131,6 +131,8 @@ def format_from_suffix(name: str) -> str | None:
         return "csv.gz"
     if lowered.endswith(".csv"):
         return "csv"
+    if lowered.endswith((".nc", ".nc4", ".netcdf")):
+        return "nc"
     return None
 
 

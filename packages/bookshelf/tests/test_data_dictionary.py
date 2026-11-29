@@ -53,6 +53,21 @@ def test_recording_carries_the_data_dictionary_on_the_book_entry(tmp_path: Path)
     assert recorded[1]["role"] == "measure"
 
 
+def test_a_dictionary_entry_keeps_its_default() -> None:
+    entries = [
+        models.DataDictionaryEntry.model_validate({"name": "scenario", "default": "ssp245"}),
+        models.DataDictionaryEntry.model_validate({"name": "year", "default": 2050}),
+        models.DataDictionaryEntry.model_validate({"name": "level", "default": 0.5}),
+        models.DataDictionaryEntry.model_validate({"name": "flag", "default": True}),
+        models.DataDictionaryEntry.model_validate({"name": "region"}),
+    ]
+
+    assert [entry.default for entry in entries] == ["ssp245", 2050, 0.5, True, None]
+    assert type(entries[1].default) is int
+    assert type(entries[3].default) is bool
+    assert entries[0].model_dump(mode="json", exclude_none=True)["default"] == "ssp245"
+
+
 def test_recording_preserves_omission_and_an_explicit_empty_dictionary(tmp_path: Path) -> None:
     omitted = _pointer_bundle(tmp_path / "omitted", data_dictionary=None)
     cleared = _pointer_bundle(tmp_path / "cleared", data_dictionary=[])
