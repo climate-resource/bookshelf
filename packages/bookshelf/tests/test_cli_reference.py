@@ -17,6 +17,7 @@ def generator() -> ModuleType:
     return module
 
 
+@pytest.mark.locked
 def test_the_committed_reference_is_current(generator: ModuleType) -> None:
     page = generator.PAGE.read_text()
 

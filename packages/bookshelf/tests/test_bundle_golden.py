@@ -106,6 +106,7 @@ def _assert_matches_golden(actual: bytes, golden: Path, *, update: bool = UPDATE
     )
 
 
+@pytest.mark.locked
 def test_the_recorded_manifest_matches_the_golden_bytes(tmp_path: Path) -> None:
     bundle = _record_golden_bundle(tmp_path)
 
@@ -116,6 +117,7 @@ def test_the_recorded_manifest_matches_the_golden_bytes(tmp_path: Path) -> None:
     _assert_matches_golden(filtered.manifest_path.read_bytes(), SIMPLE_GOLDEN / "manifest.lock")
 
 
+@pytest.mark.locked
 def test_the_recorded_resource_filenames_match_the_golden(tmp_path: Path) -> None:
     bundle = _record_golden_bundle(tmp_path)
 

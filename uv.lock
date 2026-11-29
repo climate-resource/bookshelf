@@ -14,7 +14,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-10-12T06:55:34.367735876Z"
+exclude-newer = "2026-11-22T02:26:20.519594797Z"
 exclude-newer-span = "P7D"
 
 [manifest]
@@ -183,6 +183,8 @@ source = { editable = "packages/bookshelf" }
 dependencies = [
     { name = "filelock" },
     { name = "httpx" },
+    { name = "numpy", version = "2.1.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.14'" },
+    { name = "numpy", version = "2.5.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.14'" },
     { name = "pandas" },
     { name = "platformdirs" },
     { name = "pyarrow" },
@@ -232,6 +234,7 @@ requires-dist = [
     { name = "matplotlib", marker = "extra == 'figures'", specifier = ">=3.10" },
     { name = "nbconvert", marker = "extra == 'publish'", specifier = ">=7.3" },
     { name = "nbformat", marker = "extra == 'publish'", specifier = ">=5.1" },
+    { name = "numpy", specifier = ">=1.26" },
     { name = "pandas", specifier = ">=2.3" },
     { name = "platformdirs", specifier = ">=4" },
     { name = "pyarrow", specifier = ">=18" },
@@ -255,7 +258,7 @@ dev = [
 test = [
     { name = "matplotlib", specifier = ">=3.10" },
     { name = "polars", specifier = ">=1.8" },
-    { name = "pytest", specifier = ">=8" },
+    { name = "pytest", specifier = ">=8.1" },
     { name = "pytest-cov", specifier = ">=6" },
     { name = "pyyaml", specifier = ">=6.0.2" },
     { name = "typer", specifier = ">=0.26" },

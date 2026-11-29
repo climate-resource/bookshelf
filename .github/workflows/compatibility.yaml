@@ -1,0 +1,109 @@
+# Tests the SDK at its declared floors and against development releases, outside the lockfile.
+name: Compatibility
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 03:00 UTC every Monday.
+    - cron: '0 3 * * 1'
+  pull_request:
+    paths:
+      - .github/workflows/compatibility.yaml
+      - packages/bookshelf/pyproject.toml
+      - packages/bookshelf/src/bookshelf/_core/frames.py
+      - packages/bookshelf/src/bookshelf/_produce/serialise.py
+      - packages/bookshelf/tests/_parquet_compat.py
+      - packages/bookshelf/tests/parquet_compat/**
+      - packages/bookshelf/tests/test_parquet_compat.py
+
+permissions:
+  contents: read
+
+env:
+  EXTRAS: ".[scmrun,figures,publish]"
+  NIGHTLY_INDEX: https://pypi.anaconda.org/scientific-python-nightly-wheels/simple
+
+defaults:
+  run:
+    working-directory: packages/bookshelf
+
+jobs:
+  development:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.30"
+      - name: Install pre-releases and nightly numpy, pandas and pyarrow
+        # --no-config drops the root exclude-newer, which would hide every nightly.
+        run: |
+          uv venv --no-config --python 3.15 .venv-compat
+          uv pip install --no-config --python .venv-compat \
+            --prerelease allow \
+            --index "$NIGHTLY_INDEX" --index-strategy unsafe-best-match \
+            -e "$EXTRAS" --group pyproject.toml:test
+          uv pip list --python .venv-compat
+      - name: Run SDK tests
+        run: .venv-compat/bin/python -m pytest -m "not locked" -r a
+      - name: Write the reference parquet with the development pyarrow
+        if: ${{ !cancelled() }}
+        run: .venv-compat/bin/python -m tests._parquet_compat parquet-development
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: parquet-development
+          path: packages/bookshelf/parquet-development
+
+  oldest:
+    needs: development
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.30"
+      - name: Install the lowest versions every direct dependency allows
+        # The oldest Python requires-python allows.
+        run: |
+          uv venv --no-config --python 3.12 .venv-compat
+          uv pip install --no-config --python .venv-compat \
+            --resolution lowest-direct \
+            -e "$EXTRAS" --group pyproject.toml:test
+          uv pip list --python .venv-compat
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: parquet-development
+          path: packages/bookshelf/parquet-development
+      - name: Run SDK tests, reading the development writer's parquet
+        run: |
+          export BOOKSHELF_PARQUET_COMPAT_DIR="$PWD/parquet-development"
+          .venv-compat/bin/python -m pytest -m "not locked" -r a
+
+  report:
+    needs: [development, oldest]
+    if: ${{ failure() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the tracking issue
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Scheduled compatibility run failed"
+          number=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "Failed again: $RUN_URL"
+          else
+            gh issue create --title "$title" --body "The weekly floor and development-release run failed: $RUN_URL"
+          fi

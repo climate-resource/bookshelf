@@ -53,6 +53,11 @@ test-golden-update:  ## rewrite the bundle goldens after an intended format chan
 		pytest packages/bookshelf/tests/test_bundle_golden.py \
 		-r a -v
 
+.PHONY: parquet-compat-file
+parquet-compat-file:  ## write the reference parquet for PYARROW=<version> into the compatibility set
+	cd packages/bookshelf && uv run --locked --all-extras --group test --with pyarrow==$(PYARROW) \
+		python -m tests._parquet_compat
+
 .PHONY: test
 test: test-sdk  ## run the tests
 
