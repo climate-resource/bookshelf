@@ -8,6 +8,8 @@ runs:
       uses: astral-sh/setup-uv@v6
       with:
         version: "0.9.30"
+        # Newest version CI tests and the lockfile has wheels for.
+        python-version: "3.13"
         enable-cache: true
     - name: Install the project
       shell: bash
