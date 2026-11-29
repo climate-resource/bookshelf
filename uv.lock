@@ -14,7 +14,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-11-22T04:26:05.497736764Z"
+exclude-newer = "2026-11-22T04:26:10.859245664Z"
 exclude-newer-span = "P7D"
 
 [manifest]
@@ -178,7 +178,7 @@ css = [
 
 [[package]]
 name = "bookshelf"
-version = "1.2.0"
+version = "1.2.1a1"
 source = { editable = "packages/bookshelf" }
 dependencies = [
     { name = "filelock" },
@@ -267,7 +267,7 @@ test = [
 
 [[package]]
 name = "bookshelf-root"
-version = "1.2.0"
+version = "1.2.1a1"
 source = { virtual = "." }
 dependencies = [
     { name = "bookshelf", extra = ["scmrun"] },
