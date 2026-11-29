@@ -18,10 +18,11 @@ from bookshelf._core.frames import ParquetScan, read_frame
 from bookshelf._produce.serialise import serialise
 from tests._parquet_compat import COMPAT_DIR, EXPECTED, compat_filename, plain, reference_frame
 
+EXTRA_DIR = os.environ.get("BOOKSHELF_PARQUET_COMPAT_DIR")
+
 
 def _compat_files() -> list[Path]:
-    extra = os.environ.get("BOOKSHELF_PARQUET_COMPAT_DIR")
-    directories = [COMPAT_DIR, *([Path(extra)] if extra else [])]
+    directories = [COMPAT_DIR, *([Path(EXTRA_DIR)] if EXTRA_DIR else [])]
     return sorted(path for directory in directories for path in directory.glob("*.parquet"))
 
 
@@ -33,6 +34,13 @@ def test_the_floor_and_a_recent_writer_are_committed() -> None:
 
     assert compat_filename("18.0.0") in names
     assert len(names) >= 2
+
+
+@pytest.mark.skipif(not EXTRA_DIR, reason="BOOKSHELF_PARQUET_COMPAT_DIR is not set")
+def test_the_named_extra_directory_holds_parquet() -> None:
+    """A missing artifact must fail the run rather than leave only the committed files tested."""
+    assert EXTRA_DIR is not None
+    assert list(Path(EXTRA_DIR).glob("*.parquet"))
 
 
 @COMPAT_FILES
