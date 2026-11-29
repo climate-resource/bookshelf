@@ -7,7 +7,6 @@ property: the same frame MUST yield identical bytes and an identical
 it.
 """
 
-import datetime as dt
 import hashlib
 import io
 import struct
@@ -102,14 +101,15 @@ def test_serialise_polars_and_pandas_agree_per_column_type(column: pl.Series) ->
     assert serialise(df.to_pandas(), type="tabular").data == serialise(df, type="tabular").data
 
 
-def test_serialise_polars_nanosecond_and_microsecond_arrays_agree() -> None:
-    values = [[dt.datetime(2000, 1, 1), dt.datetime(2001, 6, 30, 12, 30)]]
+def test_serialise_nanosecond_and_microsecond_fixed_size_lists_agree() -> None:
     frames = [
-        pl.DataFrame({"at": pl.Series(values, dtype=pl.Array(pl.Datetime(unit), 2))})
-        for unit in ("ns", "us")
+        _ArrowFrame(
+            pa.table({"at": pa.array([[scale, 2 * scale]], pa.list_(pa.timestamp(unit), 2))})
+        )
+        for unit, scale in [("ms", 1), ("us", 1_000), ("ns", 1_000_000)]
     ]
 
-    assert serialise(frames[0], type="tabular").data == serialise(frames[1], type="tabular").data
+    assert len({serialise(frame, type="tabular").data for frame in frames}) == 1
 
 
 def test_serialise_nanosecond_and_microsecond_timestamps_agree() -> None:
