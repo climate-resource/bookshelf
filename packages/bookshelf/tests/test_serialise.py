@@ -12,8 +12,10 @@ import io
 import struct
 from pathlib import Path
 
+import pandas as pd
 import polars as pl
 import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
 from matplotlib.figure import Figure
 
@@ -97,6 +99,51 @@ def test_serialise_polars_and_pandas_agree_per_column_type(column: pl.Series) ->
     df = pl.DataFrame({"column": column})
 
     assert serialise(df.to_pandas(), type="tabular").data == serialise(df, type="tabular").data
+
+
+def test_serialise_nanosecond_and_microsecond_timestamps_agree() -> None:
+    """pandas 2 parses timestamps to nanoseconds and pandas 3 to microseconds, which must not reach the bytes."""
+    observed = pd.to_datetime(["2000-01-01T00:00:00", "2001-06-30T12:30:00", None], utc=True)
+    nanoseconds = pd.DataFrame({"observed": observed.astype("datetime64[ns, UTC]")})
+    microseconds = pd.DataFrame({"observed": observed.astype("datetime64[us, UTC]")})
+
+    assert (
+        serialise(nanoseconds, type="tabular").data == serialise(microseconds, type="tabular").data
+    )
+
+
+def test_serialise_stores_timestamps_as_microseconds_keeping_the_time_zone() -> None:
+    nanoseconds = pa.timestamp("ns", "Pacific/Auckland")
+    table = pa.table(
+        {
+            "at": pa.array([1_000], nanoseconds),
+            "naive": pa.array([1_000], pa.timestamp("s")),
+            "within": pa.array([[1_000]], pa.list_(nanoseconds)),
+            "nested": pa.array([{"at": 1_000}], pa.struct([("at", nanoseconds)])),
+        }
+    )
+
+    schema = pq.read_schema(io.BytesIO(serialise(_ArrowFrame(table), type="tabular").data))
+
+    microseconds = pa.timestamp("us", "Pacific/Auckland")
+    assert schema.field("at").type == microseconds
+    assert schema.field("naive").type == pa.timestamp("us")
+    assert schema.field("within").type.value_type == microseconds
+    assert schema.field("nested").type.field("at").type == microseconds
+
+
+@pytest.mark.parametrize(
+    "column",
+    [
+        pytest.param(pa.array([1_000_001], pa.timestamp("ns")), id="flat"),
+        pytest.param(pa.array([[1_000_001]], pa.list_(pa.timestamp("ns"))), id="list"),
+    ],
+)
+def test_serialise_refuses_a_timestamp_finer_than_a_microsecond(column: pa.Array) -> None:
+    frame = _ArrowFrame(pa.table({"observed": column}))
+
+    with pytest.raises(ValueError, match="'observed'.*microsecond"):
+        serialise(frame, type="tabular")
 
 
 class _ArrowFrame:
