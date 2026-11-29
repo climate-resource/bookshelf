@@ -7,6 +7,7 @@ property: the same frame MUST yield identical bytes and an identical
 it.
 """
 
+import datetime as dt
 import hashlib
 import io
 import struct
@@ -101,6 +102,16 @@ def test_serialise_polars_and_pandas_agree_per_column_type(column: pl.Series) ->
     assert serialise(df.to_pandas(), type="tabular").data == serialise(df, type="tabular").data
 
 
+def test_serialise_polars_nanosecond_and_microsecond_arrays_agree() -> None:
+    values = [[dt.datetime(2000, 1, 1), dt.datetime(2001, 6, 30, 12, 30)]]
+    frames = [
+        pl.DataFrame({"at": pl.Series(values, dtype=pl.Array(pl.Datetime(unit), 2))})
+        for unit in ("ns", "us")
+    ]
+
+    assert serialise(frames[0], type="tabular").data == serialise(frames[1], type="tabular").data
+
+
 def test_serialise_nanosecond_and_microsecond_timestamps_agree() -> None:
     """pandas 2 parses timestamps to nanoseconds and pandas 3 to microseconds, which must not reach the bytes."""
     observed = pd.to_datetime(["2000-01-01T00:00:00", "2001-06-30T12:30:00", None], utc=True)
@@ -120,6 +131,8 @@ def test_serialise_stores_timestamps_as_microseconds_keeping_the_time_zone() -> 
             "naive": pa.array([1_000], pa.timestamp("s")),
             "within": pa.array([[1_000]], pa.list_(nanoseconds)),
             "nested": pa.array([{"at": 1_000}], pa.struct([("at", nanoseconds)])),
+            "fixed": pa.array([[1_000]], pa.list_(nanoseconds, 1)),
+            "mapped": pa.array([[("k", 1_000)]], pa.map_(pa.string(), nanoseconds)),
         }
     )
 
@@ -130,6 +143,8 @@ def test_serialise_stores_timestamps_as_microseconds_keeping_the_time_zone() -> 
     assert schema.field("naive").type == pa.timestamp("us")
     assert schema.field("within").type.value_type == microseconds
     assert schema.field("nested").type.field("at").type == microseconds
+    assert schema.field("fixed").type.value_type == microseconds
+    assert schema.field("mapped").type.item_type.unit == "us"
 
 
 @pytest.mark.parametrize(
@@ -137,6 +152,9 @@ def test_serialise_stores_timestamps_as_microseconds_keeping_the_time_zone() -> 
     [
         pytest.param(pa.array([1_000_001], pa.timestamp("ns")), id="flat"),
         pytest.param(pa.array([[1_000_001]], pa.list_(pa.timestamp("ns"))), id="list"),
+        pytest.param(
+            pa.array([[1_000_001]], pa.list_(pa.timestamp("ns"), 1)), id="fixed-size-list"
+        ),
     ],
 )
 def test_serialise_refuses_a_timestamp_finer_than_a_microsecond(column: pa.Array) -> None:

@@ -106,7 +106,9 @@ from bookshelf import Bookshelf, Used
 
 with Bookshelf() as bs:
     source = bs.book("rcmip-emissions", "v5.1.0")["magicc"]
-    with bs.activity(code_ref="github.com/example/model@abc123", config={"scenario": "ssp245"}) as activity:
+    with bs.activity(
+        code_ref="github.com/example/model@abc123", config={"scenario": "ssp245"}
+    ) as activity:
         output = activity.register(
             transform(source.as_df()),
             type="timeseries",
@@ -221,6 +223,7 @@ from fastapi import FastAPI, Request
 from bookshelf import Bookshelf
 from bookshelf.auth import ClientCredentials
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     with Bookshelf(
@@ -229,7 +232,9 @@ async def lifespan(app: FastAPI):
         app.state.bookshelf = bs
         yield
 
+
 app = FastAPI(lifespan=lifespan)
+
 
 @app.get("/co2")
 def co2(request: Request):

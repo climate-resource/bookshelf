@@ -281,6 +281,14 @@ def _canonical_type(data_type: pa.DataType) -> pa.DataType:
         return pa.large_binary()
     if types.is_list(data_type) or types.is_large_list(data_type) or types.is_list_view(data_type):
         return pa.large_list(_canonical_field(data_type.value_field))
+    if types.is_fixed_size_list(data_type):
+        return pa.list_(_canonical_field(data_type.value_field), data_type.list_size)
+    if types.is_map(data_type):
+        return pa.map_(
+            _canonical_field(data_type.key_field),
+            _canonical_field(data_type.item_field),
+            data_type.keys_sorted,
+        )
     if types.is_struct(data_type):
         return pa.struct(
             [_canonical_field(data_type.field(i)) for i in range(data_type.num_fields)]
