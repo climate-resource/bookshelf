@@ -61,6 +61,7 @@ def full_run() -> subprocess.CompletedProcess[str]:
     return _run()
 
 
+@pytest.mark.locked
 def test_the_offline_examples_record_validate_and_match_their_goldens(
     full_run: subprocess.CompletedProcess[str],
 ) -> None:
@@ -143,6 +144,7 @@ def test_a_corrupted_golden_makes_the_runner_exit_non_zero() -> None:
     assert "1 failed" in result.stdout
 
 
+@pytest.mark.locked
 def test_recording_an_example_twice_produces_the_same_bundle() -> None:
     """Two runs against one unchanged golden is the reproducibility assertion."""
     first = _run("--example", "simple")
@@ -183,6 +185,7 @@ def test_the_network_requirement_is_read_off_the_declared_resources(tmp_path: Pa
     assert _run_all().needs_network(EXAMPLES_DIR / "checked-in-data" / "bookshelf.yaml") is False
 
 
+@pytest.mark.locked
 def test_an_example_that_fetches_a_uri_is_skipped_unless_the_network_is_opted_in(
     full_run: subprocess.CompletedProcess[str],
 ) -> None:
