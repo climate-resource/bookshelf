@@ -76,3 +76,25 @@ def test_replay_sends_the_recorded_dictionary_on_attach(tmp_path: Path) -> None:
     sent = replayed(recorded)["book"]["entries"][0]["data_dictionary"]
     assert [entry["name"] for entry in sent] == ["region"]
     assert sent[0]["role"] == "dimension"
+
+
+def test_a_dimension_default_survives_recording_and_replay(tmp_path: Path) -> None:
+    bundle = _pointer_bundle(
+        tmp_path / "bundle",
+        data_dictionary=[
+            models.DataDictionaryEntry(name="scenario", default="ssp245"),
+            models.DataDictionaryEntry(name="year", type="integer", default=2050),
+            models.DataDictionaryEntry(name="region"),
+        ],
+    )
+    assert bundle.manifest.book is not None
+    recorded = bundle.manifest.book.entries[0].data_dictionary
+    assert recorded is not None
+    assert [entry["default"] for entry in recorded] == ["ssp245", 2050, None]
+
+    recorded_requests: list[httpx.Request] = []
+    with replay_client(recorded_requests) as client:
+        replay_bundle(bundle, client)
+
+    sent = replayed(recorded_requests)["book"]["entries"][0]["data_dictionary"]
+    assert [entry["default"] for entry in sent] == ["ssp245", 2050, None]

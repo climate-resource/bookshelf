@@ -177,6 +177,31 @@ def test_a_name_recorded_twice_is_refused(tmp_path: Path) -> None:
         )
 
 
+def test_a_gridded_and_an_unknown_type_replay_as_recorded(tmp_path: Path) -> None:
+    """A type this SDK does not know travels unchanged, so the platform decides on it."""
+    bundle = Bundle(tmp_path / "bundle")
+    bundle.set_book(BundleBook(volume="example", version="v1.0.0", license="MIT"))
+    for index, type_ in enumerate(["gridded", "made-up"]):
+        bundle.add_pointer(
+            external_uri=f"https://example.invalid/{type_}.nc",
+            hash_="sha256:" + str(index) * 64,
+            type_=type_,
+            name=type_,
+        )
+        bundle.add_book_entry(name=type_)
+    bundle.mark_book_published()
+    bundle.write()
+    recorded: list[httpx.Request] = []
+
+    with replay_client(recorded) as client:
+        replay_bundle(Bundle.read(bundle.root), client)
+
+    assert [resource["type"] for resource in replayed(recorded)["resources"]] == [
+        "gridded",
+        "made-up",
+    ]
+
+
 def test_a_pointer_carries_its_target_and_no_storage_path(tmp_path: Path) -> None:
     """The platform must not re-host a pointer, so it is given nowhere to read it from."""
     bundle = _derived_bundle(tmp_path / "bundle")

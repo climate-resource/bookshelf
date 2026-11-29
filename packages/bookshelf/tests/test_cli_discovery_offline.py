@@ -39,3 +39,11 @@ def test_an_unknown_search_type_names_the_valid_ones(
 
     assert result.exit_code == 2
     assert "timeseries" in result.stderr
+
+
+def test_a_gridded_search_type_parses(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BOOKSHELF_URL", API_URL)
+
+    result = runner.invoke(app, ["search", "--type", "gridded"])
+
+    assert result.exit_code == 6

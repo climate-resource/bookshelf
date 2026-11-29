@@ -22,6 +22,7 @@ from bookshelf._produce.serialise import (
     SerialisedObject,
     content_type_for,
     figure_svg,
+    format_from_suffix,
     serialise,
 )
 
@@ -194,6 +195,20 @@ def test_serialise_path_infers_format_from_suffix(tmp_path: Path) -> None:
         p = tmp_path / name
         p.write_bytes(b"payload")
         assert serialise(p, type="tabular").format == expected, name
+
+
+@pytest.mark.parametrize("name", ["grid.nc", "grid.nc4", "grid.netcdf", "GRID.NC"])
+def test_a_netcdf_suffix_claims_the_nc_format(name: str) -> None:
+    assert format_from_suffix(name) == "nc"
+
+
+def test_a_gridded_path_serialises_verbatim_as_nc(tmp_path: Path) -> None:
+    path = tmp_path / "grid.nc"
+    path.write_bytes(b"CDF\x01")
+
+    serialised = serialise(path, type="gridded")
+
+    assert (serialised.data, serialised.format) == (b"CDF\x01", "nc")
 
 
 def _figure() -> Figure:

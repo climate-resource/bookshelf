@@ -121,7 +121,7 @@ def format_from_suffix(name: str) -> str | None:
 
     Managed uploads land at content-addressed keys with no suffix.
     The source filename is therefore the only place the format survives.
-    Only formats that the server's query engine can scan are claimed.
+    Only formats that the server can read are claimed.
     Anything else stays None.
     """
     lowered = name.lower()
@@ -131,6 +131,8 @@ def format_from_suffix(name: str) -> str | None:
         return "csv.gz"
     if lowered.endswith(".csv"):
         return "csv"
+    if lowered.endswith((".nc", ".nc4", ".netcdf")):
+        return "nc"
     return None
 
 

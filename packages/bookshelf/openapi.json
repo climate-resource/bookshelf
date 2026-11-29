@@ -9982,6 +9982,27 @@
             "title": "Unit",
             "description": "Unit of measurement"
           },
+          "default": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default",
+            "description": "Value a dimension picker starts on"
+          },
           "required": {
             "type": "boolean",
             "title": "Required",
@@ -15169,7 +15190,8 @@
           "tabular",
           "document",
           "binary",
-          "figure"
+          "figure",
+          "gridded"
         ],
         "title": "ResourceType",
         "description": "Type of resource data."
