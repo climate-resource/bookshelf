@@ -45,6 +45,7 @@ from bookshelf._produce.facade import (
 from bookshelf._produce.facade import people as _people
 from bookshelf._produce.resources import Resource as ProducedResource
 from bookshelf._produce.types import AuthorInput
+from bookshelf._produce.uploads import DEFAULT_UPLOAD_WORKERS
 from bookshelf._produce.visibility import INHERIT, VisibilityInput
 from bookshelf._records import BookCorrection, Identity, ResourceType, VolumeSearchResults
 from bookshelf._records import book_correction as _book_correction_record
@@ -554,11 +555,14 @@ class Bookshelf:
         """
         self._client.delete_volume(name)
 
-    def replay_bundle(self, bundle: Path | Bundle) -> models.BundleReplayResponse:
+    def replay_bundle(
+        self, bundle: Path | Bundle, *, upload_workers: int = DEFAULT_UPLOAD_WORKERS
+    ) -> models.BundleReplayResponse:
         """Upload a recorded bundle's managed bytes and replay it in one transactional request.
 
         Args:
             bundle: Bundle directory or an already loaded bundle.
+            upload_workers: Most files to upload at once, each held in memory while it uploads.
 
         Returns:
             What the replay resolved to, the resulting book among it.
@@ -566,7 +570,7 @@ class Bookshelf:
         # Imported here because the publisher package imports this module.
         from bookshelf.publisher.replay import send_bundle
 
-        return send_bundle(self._client, bundle)
+        return send_bundle(self._client, bundle, upload_workers=upload_workers)
 
     def discard_draft(self, book_id: str | UUID) -> None:
         """Delete a draft book, so a failed publish leaves no edition behind.

@@ -704,12 +704,14 @@ def test_discard_rejects_an_address_that_is_not_one_edition(
 
 def _patch_publish(
     monkeypatch: pytest.MonkeyPatch, outcome: PublishOutcome
-) -> list[tuple[Bundle, bool]]:
-    """Answer the publisher with ``outcome``, recording the bundle and flag the command passed."""
-    calls: list[tuple[Bundle, bool]] = []
+) -> list[tuple[Bundle, bool, int]]:
+    """Answer the publisher with ``outcome``, recording the bundle, flag and worker count passed."""
+    calls: list[tuple[Bundle, bool, int]] = []
 
-    def fake_publish(bundle: Bundle, _client: Any, *, dry_run: bool = False) -> PublishOutcome:
-        calls.append((bundle, dry_run))
+    def fake_publish(
+        bundle: Bundle, _client: Any, *, dry_run: bool = False, upload_workers: int = 0
+    ) -> PublishOutcome:
+        calls.append((bundle, dry_run, upload_workers))
         return outcome
 
     # The command still builds a real client around the stubbed publisher,
@@ -717,6 +719,22 @@ def _patch_publish(
     monkeypatch.setenv("BOOKSHELF_URL", UNREACHABLE_API)
     monkeypatch.setattr("bookshelf._cli.producer.publish_bundle", fake_publish)
     return calls
+
+
+def test_publish_passes_the_upload_worker_limit(
+    make_bundle: BundleFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    outcome = PublishOutcome(
+        kind="published", edition=1, resource_count=1, dedupe_hits=0, converged=False
+    )
+    calls = _patch_publish(monkeypatch, outcome)
+
+    result = runner.invoke(app, ["publish", str(make_bundle().root), "--upload-workers", "2"])
+
+    assert result.exit_code == EXIT_OK
+    assert [workers for _bundle, _dry_run, workers in calls] == [2]
+    refused = runner.invoke(app, ["publish", str(make_bundle().root), "--upload-workers", "0"])
+    assert refused.exit_code != EXIT_OK
 
 
 def test_publish_renders_the_outcome(
@@ -739,7 +757,7 @@ def test_publish_renders_the_outcome(
     assert summary["resource_count"] == 1
     assert summary["dedupe_hits"] == 1
     assert summary["converged"] is False
-    assert [dry_run for _bundle_arg, dry_run in calls] == [False]
+    assert [dry_run for _bundle_arg, dry_run, _workers in calls] == [False]
 
 
 def test_publish_renders_a_no_op(
@@ -778,7 +796,7 @@ def test_publish_dry_run_asks_the_publisher_not_to_write(
     summary = _payload(result.stdout)
     assert summary["outcome"] == "would-publish"
     assert summary["edition"] is None
-    assert [dry_run for _bundle_arg, dry_run in calls] == [True]
+    assert [dry_run for _bundle_arg, dry_run, _workers in calls] == [True]
 
 
 def test_publish_rejects_a_token_flag(make_bundle: BundleFactory) -> None:

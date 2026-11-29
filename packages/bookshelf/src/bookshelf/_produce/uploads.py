@@ -4,11 +4,16 @@ The registration surface and the bundle replay both upload before they describe,
 so the two-call upload dance lives here rather than in either of them.
 """
 
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from uuid import UUID
 
 from bookshelf._core.client import BookshelfClient
 from bookshelf._core.errors import BookshelfError
 from bookshelf._generated import models
+
+# Each worker holds one file's bytes in memory, so this bounds memory as well as connections.
+DEFAULT_UPLOAD_WORKERS = 4
 
 
 def _part_complete(part: models.UploadPartInfo, etag: str | None) -> models.UploadPartComplete:
@@ -73,4 +78,20 @@ def upload_bytes(
     return plan.storage_path
 
 
-__all__ = ["upload_bytes"]
+def run_uploads(uploads: Sequence[Callable[[], str]], *, workers: int) -> list[str]:
+    """Run ``uploads`` on up to ``workers`` threads and return their storage paths in order.
+
+    The first failure cancels the uploads not yet started and is raised.
+    """
+    if workers < 1:
+        raise ValueError(f"upload workers must be at least 1, got {workers}")
+    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="bookshelf-upload") as pool:
+        futures = [pool.submit(upload) for upload in uploads]
+        try:
+            return [future.result() for future in futures]
+        except BaseException:
+            pool.shutdown(cancel_futures=True)
+            raise
+
+
+__all__ = ["DEFAULT_UPLOAD_WORKERS", "run_uploads", "upload_bytes"]

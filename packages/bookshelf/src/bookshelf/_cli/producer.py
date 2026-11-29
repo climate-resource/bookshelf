@@ -37,6 +37,7 @@ from bookshelf._core.client import BookshelfClient
 from bookshelf._core.errors import BookshelfError
 from bookshelf._facade import Bookshelf
 from bookshelf._generated import models
+from bookshelf._produce.uploads import DEFAULT_UPLOAD_WORKERS
 from bookshelf.publisher import (
     Bundle,
     RecordRecipe,
@@ -265,6 +266,12 @@ def publish(
         "--dry-run",
         help="Report what would be sent without sending it. Resolves no edition.",
     ),
+    upload_workers: int = typer.Option(
+        DEFAULT_UPLOAD_WORKERS,
+        "--upload-workers",
+        min=1,
+        help="Most files to upload at once. Each is held in memory while it uploads.",
+    ),
     json_output: bool = typer.Option(False, "--json", help="Emit the summary as JSON."),
 ) -> None:
     """Replay a recorded bundle to publish it, converging on one edition."""
@@ -278,7 +285,7 @@ def publish(
             framing = loaded.require_framing()
 
         with Bookshelf(base_url()) as client:
-            outcome = publish_bundle(loaded, client, dry_run=dry_run)
+            outcome = publish_bundle(loaded, client, dry_run=dry_run, upload_workers=upload_workers)
 
         summary = {
             "outcome": outcome.kind,
