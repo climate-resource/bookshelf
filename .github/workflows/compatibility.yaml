@@ -36,7 +36,8 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v6
         with:
-          version: "0.9.30"
+          # Newest uv, because a pinned one only knows the Python pre-releases out at its release.
+          version: "latest"
       - name: Install pre-releases and nightly numpy, pandas and pyarrow
         # --no-config drops the root exclude-newer, which would hide every nightly.
         # --managed-python skips the runner's stale 3.15 alpha.
