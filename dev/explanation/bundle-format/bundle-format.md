@@ -123,6 +123,7 @@ The `type` values currently in use are:
 - `document`
 - `binary`
 - `figure`
+- `gridded`
 
 The field is a plain string and the set is not closed,
 so a reader must carry a type it does not recognise rather than refuse the bundle.
