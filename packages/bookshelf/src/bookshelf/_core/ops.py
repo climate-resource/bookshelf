@@ -848,9 +848,16 @@ def parse_publish_book(response: ApiResponse) -> models.BookDetail:
     return models.BookDetail.model_validate(payload)
 
 
+# Replay registers every resource in one transaction, so its server time grows with the count.
+REPLAY_SECONDS_PER_RESOURCE = 1.0
+
+
 def build_replay_bundle(request: models.BundleReplayRequest) -> ApiRequest:
     return ApiRequest(
-        method="POST", path=REPLAY_BUNDLE.path_template, json_body=_json_body(request)
+        method="POST",
+        path=REPLAY_BUNDLE.path_template,
+        json_body=_json_body(request),
+        extra_timeout=REPLAY_SECONDS_PER_RESOURCE * len(request.resources or []),
     )
 
 

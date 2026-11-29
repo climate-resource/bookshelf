@@ -42,6 +42,8 @@ class ApiRequest:
     """The server may do heavy work for this request, so it is never replayed after a failure there."""
     retry: RetryPolicy | None = None
     """Replaces the client's retry policy for this request."""
+    extra_timeout: float = 0.0
+    """Seconds added to the client's timeout, for a request whose server work grows with its size."""
 
     @property
     def target(self) -> str:

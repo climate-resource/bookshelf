@@ -25,7 +25,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 from pathlib import Path
 
+import httpx
+
 from bookshelf._core.client import BookshelfClient
+from bookshelf._core.errors import TransportError
 from bookshelf._facade import Bookshelf
 from bookshelf._generated import models
 from bookshelf._produce.facade import discovery_input
@@ -217,7 +220,14 @@ def send_bundle(client: BookshelfClient, bundle: Path | Bundle) -> models.Bundle
         )
         for resource, svg_hash in _companions(recorded)
     }
-    return client.replay_bundle(_request(recorded, storage_paths, svg_paths))
+    try:
+        return client.replay_bundle(_request(recorded, storage_paths, svg_paths))
+    except TransportError as exc:
+        if not isinstance(exc.__cause__, httpx.ReadTimeout):
+            raise
+        raise TransportError(
+            f"{exc}. The server may still finish the replay, and replaying the bundle again converges on its edition"
+        ) from exc
 
 
 def replay_bundle(
