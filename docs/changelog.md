@@ -21,6 +21,20 @@ of rst and use slightly different categories.
 
 <!-- towncrier release notes start -->
 
+## bookshelf v1.2.0 (2026-11-29)
+
+### Features
+
+- Added the `gridded` resource type for netCDF grids.
+  `.nc`, `.nc4` and `.netcdf` files are now registered with the `nc` format,
+  and `bookshelf search` and `bookshelf upload` accept `--type gridded`.
+  Data dictionary entries now accept an optional scalar `default`. ([#331](https://github.com/climate-resource/bookshelf/pull/331))
+
+### Trivial/Internal Changes
+
+- [#333](https://github.com/climate-resource/bookshelf/pull/333), [#334](https://github.com/climate-resource/bookshelf/pull/334)
+
+
 ## bookshelf v1.1.5 (2026-10-19)
 
 ### Features
