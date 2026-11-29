@@ -270,6 +270,24 @@ def test_the_preview_resources_match_the_replay_projection(make_bundle: BundleFa
     )
 
 
+@pytest.mark.parametrize("type_", ["gridded", "made-up"])
+def test_a_new_resource_type_travels_in_the_preview(make_bundle: BundleFactory, type_: str) -> None:
+    bundle = make_bundle(entries=0)
+    data = b"CDF\x01"
+    bundle.add_resource(data=data, hash_=sha256_hex(data), type_=type_, name="grid")
+    bundle.add_book_entry(name="grid")
+    bundle.write()
+    deployment = PreviewDeployment()
+
+    with _client(deployment) as client:
+        outcome = upload_preview([bundle.root], client, IDENTITY)
+
+    assert outcome.refused == {}
+    (attached,) = deployment.sent("/v1.0.0")
+    assert [file["type"] for file in attached["resources"]] == [type_]
+    assert [resource["type"] for resource in attached["manifest"]["resources"]] == [type_]
+
+
 def test_a_bundle_without_an_activity_still_carries_its_resources(
     make_bundle: BundleFactory,
 ) -> None:

@@ -122,6 +122,21 @@ def test_upload_says_when_the_bytes_were_already_held(
     assert "timeseries" in result.stdout
 
 
+def test_upload_registers_a_netcdf_file_as_gridded(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    recorded = _patch_client(monkeypatch)
+    grid = tmp_path / "temperature.nc"
+    grid.write_bytes(b"not really a grid")
+
+    result = runner.invoke(app, ["upload", str(grid), "--type", "gridded"])
+
+    assert result.exit_code == EXIT_OK, result.output
+    item = json.loads(recorded[1].content)["items"][0]
+    assert item["type"] == "gridded"
+    assert item["format"] == "nc"
+
+
 def test_upload_needs_a_type(monkeypatch: pytest.MonkeyPatch, workbook: Path) -> None:
     _patch_client(monkeypatch)
 

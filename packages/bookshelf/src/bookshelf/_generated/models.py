@@ -1424,6 +1424,7 @@ class ResourceType(StrEnum):
     document = "document"
     binary = "binary"
     figure = "figure"
+    gridded = "gridded"
 
 
 class RetryJobRequest(BaseModel):
@@ -2311,6 +2312,10 @@ class DataDictionaryEntry(BaseModel):
         ),
     ] = DataDictionaryRole.dimension
     unit: Annotated[str | None, Field(description="Unit of measurement", title="Unit")] = None
+    default: Annotated[
+        str | int | float | bool | None,
+        Field(description="Value a dimension picker starts on", title="Default"),
+    ] = None
     required: Annotated[
         bool | None, Field(description="Whether the column must be present", title="Required")
     ] = True

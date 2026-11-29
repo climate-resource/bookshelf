@@ -6,11 +6,14 @@ from typing import cast
 import pytest
 
 from bookshelf import Book, BookEntry, ResourceType, Visibility
+from bookshelf._consume.reading import resource_info
 from bookshelf._consume.volumes import Volume
+from bookshelf._core import ops
 from bookshelf._core.client import BookshelfClient
 from bookshelf._generated import models
-from bookshelf._records import Facets, identity, known_member, search_results
+from bookshelf._records import Facets, identity, known_member, resource_type, search_results
 from bookshelf.cache import ContentCache
+from tests import _core_payloads as payloads
 
 BOOK_ID = "0197a000-0000-7000-8000-0000000000b1"
 TRACKING_ID = "0197a000-0000-7000-8000-0000000000c1"
@@ -19,6 +22,7 @@ TIMESTAMP = "2026-01-01T00:00:00Z"
 
 def test_a_known_value_is_the_member_itself() -> None:
     assert ResourceType("timeseries") is ResourceType.TIMESERIES
+    assert ResourceType("gridded") is ResourceType.GRIDDED
     assert Visibility("public") is Visibility.PUBLIC
 
 
@@ -32,6 +36,52 @@ def test_an_unknown_server_value_is_kept_rather_than_refused(
     assert newer.value == "something-newer"
     assert newer == "something-newer"
     assert newer not in list(enum)
+
+
+def test_an_unknown_value_round_trips_through_its_string() -> None:
+    newer = ResourceType("made-up")
+
+    assert ResourceType(str(newer)) == newer
+    assert ResourceType(newer.value).value == "made-up"
+
+
+@pytest.mark.parametrize("value", ["gridded", "made-up"])
+def test_a_resource_of_any_type_parses(value: str) -> None:
+    response = payloads.json_response(200, {**payloads.RESOURCE_READ, "type": value})
+
+    info = resource_info(ops.parse_get_resource(response))
+
+    assert info.resource_type == value
+    assert isinstance(info.resource_type, ResourceType)
+    assert info.readers == ("fetch()", "download()", "as_path()")
+
+
+def test_a_book_entry_list_holding_new_types_parses() -> None:
+    entry = {"name_in_book": "grid", "tracking_id": TRACKING_ID, "visibility": "org"}
+    response = payloads.json_response(
+        200,
+        {
+            "items": [
+                {**entry, "entry_id": BOOK_ID, "type": "gridded"},
+                {**entry, "entry_id": TRACKING_ID, "type": "made-up"},
+            ]
+        },
+    )
+
+    items = ops.parse_list_book_entries(response).items
+
+    assert [resource_type(item.type) for item in items if item.type] == [
+        ResourceType.GRIDDED,
+        ResourceType("made-up"),
+    ]
+
+
+def test_any_string_converts_to_a_member_holding_a_plain_value() -> None:
+    assert resource_type("gridded") is ResourceType.GRIDDED
+    newer = resource_type(models.ResourceType("made-up"))
+
+    assert newer == ResourceType("made-up")
+    assert type(newer.value) is str
 
 
 def test_a_caller_supplied_value_must_be_known() -> None:

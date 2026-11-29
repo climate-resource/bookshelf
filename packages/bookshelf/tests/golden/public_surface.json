@@ -656,6 +656,7 @@
         "DOCUMENT": "document",
         "FIGURE": "figure",
         "GEOSPATIAL": "geospatial",
+        "GRIDDED": "gridded",
         "TABULAR": "tabular",
         "TIMESERIES": "timeseries"
       }
