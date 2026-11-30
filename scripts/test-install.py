@@ -11,7 +11,7 @@ import pkgutil
 from importlib.metadata import version
 
 # 0.4 module names that raise on import to point at the migration guide.
-REMOVED = {"book", "constants", "dataset_structure", "errors", "schema", "shelf", "utils"}
+REMOVED = {"book", "constants", "dataset_structure", "errors", "legacy", "schema", "shelf", "utils"}
 
 
 def import_submodules(package_name):
