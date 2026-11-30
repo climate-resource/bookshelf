@@ -4,6 +4,7 @@ The registration surface and the bundle replay both upload before they describe,
 so the two-call upload dance lives here rather than in either of them.
 """
 
+import threading
 from collections.abc import Callable, Sequence
 from concurrent.futures import FIRST_EXCEPTION, ThreadPoolExecutor, wait
 from uuid import UUID
@@ -81,21 +82,35 @@ def upload_bytes(
 def run_uploads(uploads: Sequence[Callable[[], str]], *, workers: int) -> list[str]:
     """Run ``uploads`` on up to ``workers`` threads and return their storage paths in order.
 
-    The first failure cancels the uploads not yet started and is raised.
+    The first upload to fail is raised, and the uploads not yet started are skipped.
     """
     if workers < 1:
         raise ValueError(f"upload workers must be at least 1, got {workers}")
+    stop = threading.Event()
+    # Appended as each failure happens, so the first entry is the first failure.
+    failures: list[BaseException] = []
+
+    def guarded(upload: Callable[[], str]) -> str:
+        if stop.is_set():
+            return ""
+        try:
+            return upload()
+        except BaseException as exc:
+            failures.append(exc)
+            stop.set()
+            raise
+
     with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="bookshelf-upload") as pool:
-        futures = [pool.submit(upload) for upload in uploads]
+        futures = [pool.submit(guarded, upload) for upload in uploads]
         try:
             wait(futures, return_when=FIRST_EXCEPTION)
-            for future in futures:
-                if future.done() and (error := future.exception()) is not None:
-                    raise error
-        except BaseException:
+        finally:
+            # After a failure or an interrupt, no queued upload should start.
+            stop.set()
             pool.shutdown(cancel_futures=True)
-            raise
-        return [future.result() for future in futures]
+        if failures:
+            raise failures[0]
+    return [future.result() for future in futures]
 
 
 __all__ = ["DEFAULT_UPLOAD_WORKERS", "run_uploads", "upload_bytes"]
