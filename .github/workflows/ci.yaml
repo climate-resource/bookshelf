@@ -31,6 +31,7 @@ jobs:
       - name: mypy
         run: |
           (cd packages/bookshelf && uv run --locked --all-extras --group test mypy src)
+          (cd packages/bookshelf-grids && uv run --locked mypy src)
           # Runs ruff, uv lock and various sanity checks
           uv run pre-commit run --all-files
 
@@ -50,6 +51,8 @@ jobs:
         run: |
           # Check CHANGELOG will build too
           uv run towncrier build --yes
+          uv run towncrier build --yes --version 0.0.0 \
+            --dir packages/bookshelf-grids --config packages/bookshelf-grids/pyproject.toml
           uv run mkdocs build --strict
           # Just in case, undo the staged changes
           git restore --staged . && git restore .
@@ -99,6 +102,11 @@ jobs:
           uv run --python ${{ matrix.python-version }} --locked \
             --package bookshelf --all-extras --group test \
             coverage xml
+      - name: Run bookshelf-grids tests
+        run: |
+          uv run --python ${{ matrix.python-version }} --locked \
+            --package bookshelf-grids --group test \
+            pytest packages/bookshelf-grids -r a -v
       - name: Upload coverage reports to Codecov with GitHub Action
         uses: codecov/codecov-action@v7.1.1
         with:
@@ -137,3 +145,5 @@ jobs:
         run: |
           uv build --package bookshelf -o dist
           tar -tvf dist/bookshelf-*.tar.gz --wildcards '*bookshelf/py.typed'
+          uv build --package bookshelf-grids -o dist-grids
+          tar -tvf dist-grids/bookshelf_grids-*.tar.gz --wildcards '*bookshelf_grids/py.typed'

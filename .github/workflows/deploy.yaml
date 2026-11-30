@@ -25,11 +25,27 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup
+      - name: Select the package
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [[ "$TAG" == bookshelf-grids-v* ]]; then
+            PACKAGE=bookshelf-grids
+          else
+            PACKAGE=bookshelf
+          fi
+          source scripts/release-package.sh "$PACKAGE"
+          if [[ "$TAG" != "$TAG_PREFIX$PROJECT_VERSION" ]]; then
+            echo "Release $TAG does not match $PACKAGE $PROJECT_VERSION"
+            exit 1
+          fi
+          echo "PACKAGE=$PACKAGE" >> "$GITHUB_ENV"
+          echo "DIST_NAME=$DIST_NAME" >> "$GITHUB_ENV"
       - name: Build wheels and sdist
         run: |
-          uv build --package bookshelf -o dist
+          uv build --package "$PACKAGE" -o dist
       - name: Verify installable
-        run: uv pip install dist/bookshelf-*.whl
+        run: uv pip install dist/"$DIST_NAME"-*.whl
       - name: Publish to PyPI
         run: |
           uv publish
