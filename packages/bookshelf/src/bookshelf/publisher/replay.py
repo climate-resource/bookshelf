@@ -22,7 +22,8 @@ an input is always registered before whatever consumes it.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from functools import partial
 from pathlib import Path
 
 import httpx
@@ -33,7 +34,7 @@ from bookshelf._facade import Bookshelf
 from bookshelf._generated import models
 from bookshelf._produce.facade import discovery_input
 from bookshelf._produce.serialise import SVG_CONTENT_TYPE, content_type_for
-from bookshelf._produce.uploads import upload_bytes
+from bookshelf._produce.uploads import DEFAULT_UPLOAD_WORKERS, run_uploads, upload_bytes
 from bookshelf.publisher.bundle import (
     Bundle,
     BundleActivity,
@@ -189,12 +190,25 @@ def _companions(bundle: Bundle) -> list[tuple[BundleResource, str]]:
     ]
 
 
-def send_bundle(client: BookshelfClient, bundle: Path | Bundle) -> models.BundleReplayResponse:
+def _upload(
+    client: BookshelfClient, read: Callable[[], bytes], *, hash_: str, content_type: str
+) -> str:
+    """Read the bytes inside the worker, so only the files in flight are held in memory."""
+    return upload_bytes(client, read(), hash_=hash_, content_type=content_type)
+
+
+def send_bundle(
+    client: BookshelfClient,
+    bundle: Path | Bundle,
+    *,
+    upload_workers: int = DEFAULT_UPLOAD_WORKERS,
+) -> models.BundleReplayResponse:
     """Apply the recipe's volume facts, then upload the managed bytes and send the bundle as one request.
 
     This is the seam the facade drives, so the transport stays behind it.
     The catalogue metadata and any plan are checked before the first upload,
     because a draft replays without :meth:`Bundle.validate`.
+    Up to ``upload_workers`` files upload at once.
     """
     recorded = Bundle.read(bundle) if isinstance(bundle, Path) else bundle
     recorded.check_discovery()
@@ -202,23 +216,29 @@ def send_bundle(client: BookshelfClient, bundle: Path | Bundle) -> models.Bundle
     book = recorded.manifest.book
     if book is not None and (update := book.volume_update) is not None:
         client.update_volume(book.volume, update)
+    managed = _managed(recorded)
+    companions = _companions(recorded)
+    reads: list[tuple[Callable[[], bytes], str, str]] = [
+        (partial(recorded.resource_bytes, resource), resource.hash, content_type_for(resource.type))
+        for resource in managed
+    ]
+    reads += [
+        (partial(recorded.svg_bytes, resource), svg_hash, SVG_CONTENT_TYPE)
+        for resource, svg_hash in companions
+    ]
+    paths = run_uploads(
+        [
+            partial(_upload, client, read, hash_=hash_, content_type=content_type)
+            for read, hash_, content_type in reads
+        ],
+        workers=upload_workers,
+    )
     storage_paths = {
-        resource.name: upload_bytes(
-            client,
-            recorded.resource_bytes(resource),
-            hash_=resource.hash,
-            content_type=content_type_for(resource.type),
-        )
-        for resource in _managed(recorded)
+        resource.name: path for resource, path in zip(managed, paths[: len(managed)], strict=True)
     }
     svg_paths = {
-        resource.name: upload_bytes(
-            client,
-            recorded.svg_bytes(resource),
-            hash_=svg_hash,
-            content_type=SVG_CONTENT_TYPE,
-        )
-        for resource, svg_hash in _companions(recorded)
+        resource.name: path
+        for (resource, _), path in zip(companions, paths[len(managed) :], strict=True)
     }
     try:
         return client.replay_bundle(_request(recorded, storage_paths, svg_paths))
@@ -233,6 +253,8 @@ def send_bundle(client: BookshelfClient, bundle: Path | Bundle) -> models.Bundle
 def replay_bundle(
     bundle: Path | Bundle,
     bs: Bookshelf,
+    *,
+    upload_workers: int = DEFAULT_UPLOAD_WORKERS,
 ) -> models.BundleReplayResponse:
     """Replay a recorded bundle through a Bookshelf client.
 
@@ -251,6 +273,7 @@ def replay_bundle(
     Args:
         bundle: Bundle directory or an already loaded bundle.
         bs: Open client used for the upload and the replay.
+        upload_workers: Most files to upload at once, each held in memory while it uploads.
 
     Returns:
         What the replay resolved to, the resulting book among it.
@@ -258,7 +281,7 @@ def replay_bundle(
     Raises:
         ValueError: The bundle contains an invalid resource representation.
     """
-    return bs.replay_bundle(bundle)
+    return bs.replay_bundle(bundle, upload_workers=upload_workers)
 
 
 __all__ = ["replay_bundle"]
