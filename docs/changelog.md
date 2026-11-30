@@ -21,6 +21,28 @@ of rst and use slightly different categories.
 
 <!-- towncrier release notes start -->
 
+## bookshelf v1.3.0 (2026-11-30)
+
+### Breaking Changes
+
+- Removed `bookshelf.legacy` and the 0.4 `BookShelf` and `LocalBook` names, as announced in 1.0.
+  Also removed the stubs for the 0.4 submodules `bookshelf.shelf`, `book`, `errors`, `schema`, `constants`, `utils`
+  and `dataset_structure`, so importing any of them now fails with a plain `ImportError`
+  instead of a link to [Migrating from 0.4](migrating.md). ([#315](https://github.com/climate-resource/bookshelf/pull/315))
+- Changed parquet resources to store every timestamp as microseconds, keeping its time zone, so the same frame gets the same hash under pandas 2 and pandas 3.
+  Republishing a resource with timestamp columns therefore changes its hash once, with no change to the data.
+  A timestamp finer than a microsecond now raises `ValueError` instead of being stored. ([#336](https://github.com/climate-resource/bookshelf/pull/336))
+
+### Improvements
+
+- A bundle publish now uploads up to four files at once. `--upload-workers` on `bookshelf publish`, or `upload_workers` in the SDK, sets the limit. ([#338](https://github.com/climate-resource/bookshelf/pull/338))
+- Publishing a bundle now reads each file one upload part at a time instead of loading it into memory whole. ([#339](https://github.com/climate-resource/bookshelf/pull/339))
+
+### Bug Fixes
+
+- A bundle replay now waits an extra second per resource before timing out, and a replay that still times out says that replaying again converges. ([#337](https://github.com/climate-resource/bookshelf/pull/337))
+
+
 ## bookshelf v1.2.0 (2026-11-29)
 
 ### Features
