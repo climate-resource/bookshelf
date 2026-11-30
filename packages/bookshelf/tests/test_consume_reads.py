@@ -79,7 +79,7 @@ def _shelf_transport(
     frame: pd.DataFrame = WIDE, **options: Any
 ) -> tuple[httpx.MockTransport, list[httpx.Request]]:
     seen: list[httpx.Request] = []
-    inner = _platform([("v2.6", 1)], frame=frame, **options).handler
+    inner = _platform(frame=frame, **options).handler
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)

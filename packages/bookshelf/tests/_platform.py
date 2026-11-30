@@ -1,13 +1,12 @@
-"""A mocked platform serving one volume of timeseries books, shared by the read tests."""
+"""A mocked platform serving one timeseries book, shared by the read tests."""
 
-import hashlib
 import io
 import re
-from typing import Any
 
 import httpx
 import pandas as pd
 
+from bookshelf._core.hashing import sha256_hex
 from tests import _core_payloads as payloads
 
 BASE_URL = "https://bookshelf.test"
@@ -33,89 +32,52 @@ def _parquet(frame: pd.DataFrame) -> bytes:
     return buffer.getvalue()
 
 
-def _books(versions: list[tuple[str, int]]) -> dict[str, Any]:
-    items = [
+BOOKS = dict(
+    payloads.BOOK_LIST,
+    items=[
         dict(
             payloads.book_list_item(status="published"),
             id=BOOK_ID,
             volume_name="primap-hist",
-            version=v,
-            edition=e,
+            version="v2.6",
+            edition=1,
         )
-        for v, e in versions
-    ]
-    return dict(payloads.BOOK_LIST, items=items, total=len(items))
-
-
-def _volume(versions: list[tuple[str, int]]) -> dict[str, Any]:
-    """The volume summary that lists the published versions."""
-    editions: dict[str, list[dict[str, Any]]] = {}
-    for version, edition in versions:
-        editions.setdefault(version, []).append(
-            {
-                "edition": edition,
-                "status": "published",
-                "created_at": payloads.TS,
-                "published_at": payloads.TS,
-            }
+    ],
+    total=1,
+)
+ENTRIES = {
+    "items": [
+        dict(
+            payloads.ENTRY_ATTACHED,
+            name_in_book="by_country",
+            type="timeseries",
+            visibility="public",
         )
-    return dict(
-        payloads.VOLUME,
-        name="primap-hist",
-        versions=[
-            {"version": version, "precedence_rank": rank, "editions": editions[version]}
-            for rank, version in enumerate(sorted(editions, reverse=True))
-        ],
-        stats={
-            "total_versions": len(editions),
-            "total_editions": len(versions),
-            "total_resources": len(versions),
-            "total_size_bytes": 0,
-        },
-    )
-
-
-def _entries(*names: str) -> dict[str, Any]:
-    return {
-        "items": [
-            dict(payloads.ENTRY_ATTACHED, name_in_book=name, type="timeseries", visibility="public")
-            for name in names
-        ],
-        "next_cursor": None,
-    }
+    ],
+    "next_cursor": None,
+}
 
 
 def _platform(
-    versions: list[tuple[str, int]],
     *,
-    entries: tuple[str, ...] = ("by_country",),
     frame: pd.DataFrame = WIDE,
     external: bool = False,
 ) -> httpx.MockTransport:
-    """A volume holding ``versions``, every book sharing one timeseries entry.
+    """``primap-hist`` v2.6 e1, holding one timeseries entry.
 
     An ``external`` entry is a pointer the platform reads in place, so only ``/data`` serves it.
     """
     content = _parquet(frame)
-    resource = dict(payloads.RESOURCE_READ, hash=f"sha256:{hashlib.sha256(content).hexdigest()}")
+    resource = dict(payloads.RESOURCE_READ, hash=sha256_hex(content))
 
     def handler(request: httpx.Request) -> httpx.Response:
         path = request.url.path
         if request.url.host == "s3.example":
             return httpx.Response(200, content=content)
-        if path == "/v1/volumes/primap-hist":
-            return httpx.Response(200, json=_volume(versions))
-        if path.startswith("/v1/volumes/"):
-            return httpx.Response(404, json={"detail": "no such volume"})
         if path == "/v1/books":
-            params = request.url.params
-            if params.get("volume") != "primap-hist":
-                return httpx.Response(404, json={"detail": "no such volume"})
-            wanted = params.get("version")
-            chosen = [(v, e) for v, e in versions if wanted is None or v == wanted]
-            return httpx.Response(200, json=_books(chosen))
+            return httpx.Response(200, json=BOOKS)
         if re.fullmatch(r"/v1/books/[^/]+/entries", path):
-            return httpx.Response(200, json=_entries(*entries))
+            return httpx.Response(200, json=ENTRIES)
         if path == f"/v1/resources/{TRACKING_ID}/download":
             if external:
                 return httpx.Response(
