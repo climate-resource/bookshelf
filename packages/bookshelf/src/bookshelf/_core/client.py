@@ -136,10 +136,10 @@ class BookshelfClient:
         if self._http is not None:
             self._http.auth = auth
 
-    def _httpx_timeout(self) -> httpx.Timeout:
+    def _httpx_timeout(self, extra: float = 0.0) -> httpx.Timeout:
         if self._timeout is None:
             return httpx.Timeout(None, connect=_CONNECT_TIMEOUT)
-        return httpx.Timeout(self._timeout, connect=min(self._timeout, _CONNECT_TIMEOUT))
+        return httpx.Timeout(self._timeout + extra, connect=min(self._timeout, _CONNECT_TIMEOUT))
 
     @property
     def _http_client(self) -> httpx.Client:
@@ -216,6 +216,7 @@ class BookshelfClient:
             headers=req.headers or None,
             json=req.json_body,
             content=req.content,
+            timeout=self._httpx_timeout(req.extra_timeout),
         )
         # A presigned PUT targets object storage: never forward the API credential.
         auth = None if req.unauthenticated else httpx.USE_CLIENT_DEFAULT

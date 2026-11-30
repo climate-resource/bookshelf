@@ -161,6 +161,7 @@ def test_build_put_presigned_is_absolute_and_registry_free() -> None:
                 json_body={
                     "resources": [{"name": "data", "hash": "sha256:" + "0" * 64, "type": "tabular"}]
                 },
+                extra_timeout=ops.REPLAY_SECONDS_PER_RESOURCE,
             ),
         ),
         (

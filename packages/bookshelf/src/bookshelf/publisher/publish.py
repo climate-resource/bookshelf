@@ -5,6 +5,7 @@ from typing import Literal
 
 from bookshelf._facade import Bookshelf
 from bookshelf._generated import models
+from bookshelf._produce.uploads import DEFAULT_UPLOAD_WORKERS
 from bookshelf.publisher.bundle import Bundle
 
 PublishKind = Literal["no-op", "would-publish", "published"]
@@ -32,7 +33,13 @@ class PublishOutcome:
     converged: bool
 
 
-def publish_bundle(bundle: Bundle, bs: Bookshelf, *, dry_run: bool = False) -> PublishOutcome:
+def publish_bundle(
+    bundle: Bundle,
+    bs: Bookshelf,
+    *,
+    dry_run: bool = False,
+    upload_workers: int = DEFAULT_UPLOAD_WORKERS,
+) -> PublishOutcome:
     """Replay a recorded bundle to publish it, converging on one edition.
 
     The server settles convergence from the request alone,
@@ -43,6 +50,7 @@ def publish_bundle(bundle: Bundle, bs: Bookshelf, *, dry_run: bool = False) -> P
         bundle: Loaded bundle to publish.
         bs: Open client used for the replay.
         dry_run: Report what would be sent without sending it.
+        upload_workers: Most files to upload at once.
 
     Returns:
         What the publish resolved to.
@@ -64,7 +72,7 @@ def publish_bundle(bundle: Bundle, bs: Bookshelf, *, dry_run: bool = False) -> P
             converged=False,
         )
 
-    response = bs.replay_bundle(bundle)
+    response = bs.replay_bundle(bundle, upload_workers=upload_workers)
     wrote = any(
         result.status != models.ReplayResourceStatus.skipped for result in response.resources or []
     )

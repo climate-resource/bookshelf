@@ -49,10 +49,7 @@ def reference_frame() -> pd.DataFrame:
             "value": pd.Series(EXPECTED["value"], dtype="float64"),
             "count": pd.Series(EXPECTED["count"], dtype="Int64"),
             "flag": pd.Series(EXPECTED["flag"], dtype="boolean"),
-            # pandas 3 parses to microseconds and pandas 2 to nanoseconds, so the unit is stated.
-            "observed": pd.to_datetime(EXPECTED["observed"], utc=True).astype(
-                "datetime64[ns, UTC]"
-            ),
+            "observed": pd.to_datetime(EXPECTED["observed"], utc=True),
             "day": pd.Series(
                 [None if day is None else dt.date.fromisoformat(day) for day in EXPECTED["day"]],
                 dtype=object,

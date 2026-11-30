@@ -4,7 +4,9 @@ The registration surface and the bundle replay both upload before they describe,
 so the two-call upload dance lives here rather than in either of them.
 """
 
-from collections.abc import Callable, Iterator
+import threading
+from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import FIRST_EXCEPTION, ThreadPoolExecutor, wait
 from contextlib import contextmanager
 from pathlib import Path
 from uuid import UUID
@@ -12,6 +14,9 @@ from uuid import UUID
 from bookshelf._core.client import BookshelfClient
 from bookshelf._core.errors import BookshelfError
 from bookshelf._generated import models
+
+# Each worker holds one upload part in memory, so this bounds memory as well as connections.
+DEFAULT_UPLOAD_WORKERS = 4
 
 
 def _part_complete(part: models.UploadPartInfo, etag: str | None) -> models.UploadPartComplete:
@@ -103,4 +108,38 @@ def upload_bytes(
     return plan.storage_path
 
 
-__all__ = ["upload_bytes"]
+def run_uploads(uploads: Sequence[Callable[[], str]], *, workers: int) -> list[str]:
+    """Run ``uploads`` on up to ``workers`` threads and return their storage paths in order.
+
+    The first upload to fail is raised, and the uploads not yet started are skipped.
+    """
+    if workers < 1:
+        raise ValueError(f"upload workers must be at least 1, got {workers}")
+    stop = threading.Event()
+    # Appended as each failure happens, so the first entry is the first failure.
+    failures: list[BaseException] = []
+
+    def guarded(upload: Callable[[], str]) -> str:
+        if stop.is_set():
+            return ""
+        try:
+            return upload()
+        except BaseException as exc:
+            failures.append(exc)
+            stop.set()
+            raise
+
+    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="bookshelf-upload") as pool:
+        futures = [pool.submit(guarded, upload) for upload in uploads]
+        try:
+            wait(futures, return_when=FIRST_EXCEPTION)
+        finally:
+            # After a failure or an interrupt, no queued upload should start.
+            stop.set()
+            pool.shutdown(cancel_futures=True)
+        if failures:
+            raise failures[0]
+    return [future.result() for future in futures]
+
+
+__all__ = ["DEFAULT_UPLOAD_WORKERS", "run_uploads", "upload_bytes"]

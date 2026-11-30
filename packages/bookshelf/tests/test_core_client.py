@@ -7,6 +7,7 @@ import httpx
 import pytest
 
 from bookshelf._core import client as client_module
+from bookshelf._core import ops
 from bookshelf._core.client import BookshelfClient
 from bookshelf._core.errors import NotFoundError, ServerError, TransportError
 from bookshelf._core.retry import RetryPolicy
@@ -346,3 +347,34 @@ def test_a_redirect_off_the_api_does_not_carry_the_token() -> None:
     # Both halves matter: dropping auth everywhere would satisfy the second assert alone.
     assert authorization["api"] == "Bearer secret"
     assert authorization["store"] is None
+
+
+def _replay_request(count: int) -> models.BundleReplayRequest:
+    resource = models.ReplayResource(
+        name="data", hash="sha256:" + "0" * 64, type=models.ResourceType.tabular
+    )
+    return models.BundleReplayRequest(
+        resources=[resource.model_copy(update={"name": f"data{i}"}) for i in range(count)]
+    )
+
+
+@pytest.mark.parametrize(
+    ("timeout", "expected"),
+    [(30.0, 30.0 + 3 * ops.REPLAY_SECONDS_PER_RESOURCE), (None, None)],
+)
+def test_a_replay_waits_longer_for_each_resource(
+    timeout: float | None, expected: float | None
+) -> None:
+    seen: list[dict[str, float | None]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.extensions["timeout"])
+        body = payloads.BOOK_LIST if request.method == "GET" else payloads.BUNDLE_REPLAYED
+        return httpx.Response(200, json=body)
+
+    with make_client(handler, timeout=timeout) as client:
+        client.replay_bundle(_replay_request(3))
+        client.list_books()
+    assert seen[0]["read"] == expected
+    assert seen[0]["connect"] == client_module._CONNECT_TIMEOUT
+    assert seen[1]["read"] == timeout

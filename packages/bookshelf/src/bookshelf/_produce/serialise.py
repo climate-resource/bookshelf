@@ -243,11 +243,24 @@ def _to_arrow_table(df: Any) -> pa.Table:
     and each attaches its own metadata.
     Every column is cast to the widths polars writes and all metadata is dropped,
     so either frame yields the same bytes.
+    Timestamps are stored as microseconds, so pandas 2 (nanoseconds) and pandas 3 (microseconds) agree.
+    A timestamp finer than a microsecond raises ``ValueError`` rather than being truncated.
     """
     import pyarrow as pa
 
     table = _frame_to_arrow(df)
-    return table.cast(pa.schema([_canonical_field(field) for field in table.schema]))
+    schema = pa.schema([_canonical_field(field) for field in table.schema])
+    columns = []
+    for column, field in zip(table.columns, schema, strict=True):
+        try:
+            columns.append(column.cast(field.type))
+        except pa.ArrowInvalid as exc:
+            raise ValueError(
+                f"Column {field.name!r} cannot be stored as parquet: {exc}. "
+                "Timestamps are stored to the microsecond, "
+                "so round finer values first, for example with `.dt.floor('us')`."
+            ) from exc
+    return pa.Table.from_arrays(columns, schema=schema)
 
 
 def _canonical_field(field: pa.Field) -> pa.Field:
@@ -256,16 +269,26 @@ def _canonical_field(field: pa.Field) -> pa.Field:
 
 
 def _canonical_type(data_type: pa.DataType) -> pa.DataType:
-    """Return ``data_type`` with large offsets and ``uint32`` dictionary indices, recursively."""
+    """Return ``data_type`` with large offsets, ``uint32`` dictionary indices and microsecond timestamps, recursively."""
     import pyarrow as pa
 
     types = pa.types
+    if types.is_timestamp(data_type):
+        return pa.timestamp("us", data_type.tz)
     if types.is_string(data_type) or types.is_string_view(data_type):
         return pa.large_string()
     if types.is_binary(data_type) or types.is_binary_view(data_type):
         return pa.large_binary()
     if types.is_list(data_type) or types.is_large_list(data_type) or types.is_list_view(data_type):
         return pa.large_list(_canonical_field(data_type.value_field))
+    if types.is_fixed_size_list(data_type):
+        return pa.list_(_canonical_field(data_type.value_field), data_type.list_size)
+    if types.is_map(data_type):
+        return pa.map_(
+            _canonical_field(data_type.key_field),
+            _canonical_field(data_type.item_field),
+            data_type.keys_sorted,
+        )
     if types.is_struct(data_type):
         return pa.struct(
             [_canonical_field(data_type.field(i)) for i in range(data_type.num_fields)]
