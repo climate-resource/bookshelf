@@ -199,6 +199,7 @@ Arguments:
 Options:
 
 - `--dry-run`: Report what would be sent without sending it. Resolves no edition.
+- `--upload-workers <int range>`: Most files to upload at once. Each is held in memory while it uploads.  \[default: 4; x>=1]
 - `--json`: Emit the summary as JSON.
 
 ### `bookshelf discard`
