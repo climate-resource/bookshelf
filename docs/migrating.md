@@ -67,8 +67,9 @@ The compatibility layer differs from 0.4 in a few places:
   and `UnknownBook`, `UnknownVersion` and `UnknownEdition` from `bookshelf.legacy`.
 - `bookshelf.constants`, `bookshelf.utils` and `bookshelf.dataset_structure` are gone with no replacement.
   Helpers such as `print_dataset_structure` have to be copied into your own code.
-- Importing any of these removed submodules raises an `ImportError` that links to this page.
-  From 1.3, `bookshelf.legacy`, `bookshelf.BookShelf` and `bookshelf.LocalBook` fail the same way.
+- Up to 1.2, importing any of these removed submodules raises an `ImportError` that links to this page.
+  From 1.3 they are gone along with `bookshelf.legacy`, `bookshelf.BookShelf` and `bookshelf.LocalBook`,
+  so importing them fails with a plain `ImportError`.
 
 ## Step 2: move to the new API
 
