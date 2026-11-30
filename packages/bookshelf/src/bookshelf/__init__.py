@@ -80,7 +80,7 @@ def __getattr__(name: str) -> object:
     """Point a removed 0.4 name at the migration guide instead of a bare AttributeError."""
     if name in _REMOVED_NAMES:
         raise AttributeError(
-            f"bookshelf.{name} was removed in bookshelf 1.1, use bookshelf.Bookshelf instead. "
+            f"bookshelf.{name} was removed in bookshelf 1.3, use bookshelf.Bookshelf instead. "
             "See https://climate-resource.github.io/bookshelf/latest/migrating/"
         )
     raise AttributeError(f"module 'bookshelf' has no attribute {name!r}")

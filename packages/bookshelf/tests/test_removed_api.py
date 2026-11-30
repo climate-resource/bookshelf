@@ -18,7 +18,7 @@ from tests._platform import BASE_URL, TRACKING_ID, _platform
 @pytest.mark.parametrize("name", ["BookShelf", "LocalBook"])
 def test_a_removed_0_4_name_points_at_the_migration_guide(name: str) -> None:
     with pytest.raises(
-        AttributeError, match=rf"bookshelf.{name} was removed in bookshelf 1.1.*migrating/"
+        AttributeError, match=rf"bookshelf.{name} was removed in bookshelf 1.3.*migrating/"
     ):
         getattr(bookshelf, name)
     with pytest.raises(AttributeError, match="no attribute 'Nope'"):
