@@ -87,3 +87,21 @@ def test_a_failed_upload_cancels_the_ones_not_started() -> None:
         run_uploads(uploads, workers=1)
     # A worker may pick up the next upload before the cancel lands, but no further.
     assert len(started) <= 2
+
+
+def test_a_failure_behind_a_slow_upload_stops_the_queue() -> None:
+    """A later upload failing while an earlier one is still running must not wait for it."""
+    started: list[int] = []
+
+    def upload(i: int) -> str:
+        started.append(i)
+        if i == 0:
+            time.sleep(0.3)
+        elif i == 1:
+            raise RuntimeError("upload 1 failed")
+        return str(i)
+
+    uploads = [lambda i=i: upload(i) for i in range(20)]
+    with pytest.raises(RuntimeError, match="upload 1 failed"):
+        run_uploads(uploads, workers=2)
+    assert len(started) <= 3

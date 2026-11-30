@@ -428,8 +428,9 @@ def test_a_recorded_figure_replays_with_its_svg_companion(tmp_path: Path) -> Non
     (figure,) = replayed(recorded)["resources"]
     assert figure["svg"] == {"storage_path": "ingest/org_1/abc", "hash": figure_record.svg_hash}
     uploads = _uploads(recorded)
-    assert [upload["content_type"] for upload in uploads] == ["image/png", "image/svg+xml"]
-    assert uploads[1]["hash"] == figure_record.svg_hash
+    by_type = {upload["content_type"]: upload["hash"] for upload in uploads}
+    assert sorted(by_type) == ["image/png", "image/svg+xml"]
+    assert by_type["image/svg+xml"] == figure_record.svg_hash
 
 
 def test_a_figure_without_an_svg_companion_sends_no_svg(tmp_path: Path) -> None:

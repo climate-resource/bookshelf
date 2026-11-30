@@ -5,7 +5,7 @@ so the two-call upload dance lives here rather than in either of them.
 """
 
 from collections.abc import Callable, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_EXCEPTION, ThreadPoolExecutor, wait
 from uuid import UUID
 
 from bookshelf._core.client import BookshelfClient
@@ -88,10 +88,14 @@ def run_uploads(uploads: Sequence[Callable[[], str]], *, workers: int) -> list[s
     with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="bookshelf-upload") as pool:
         futures = [pool.submit(upload) for upload in uploads]
         try:
-            return [future.result() for future in futures]
+            wait(futures, return_when=FIRST_EXCEPTION)
+            for future in futures:
+                if future.done() and (error := future.exception()) is not None:
+                    raise error
         except BaseException:
             pool.shutdown(cancel_futures=True)
             raise
+        return [future.result() for future in futures]
 
 
 __all__ = ["DEFAULT_UPLOAD_WORKERS", "run_uploads", "upload_bytes"]
