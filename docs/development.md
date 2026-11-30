@@ -105,3 +105,17 @@ uv pip install /tmp/bookshelf-dist/bookshelf-*.whl
 The sdist carries the source and the licence, not the tests.
 The public test suite uses local transports and fixtures.
 Backend contract tests live with the platform.
+
+## Releasing a package
+
+The workspace holds two packages, each versioned and released on its own:
+
+- `bookshelf`, in step with the root project, tagged `v<version>`, with its changelog in `docs/changelog.md`.
+- `bookshelf-grids`, tagged `bookshelf-grids-v<version>`,
+  with its fragments in `packages/bookshelf-grids/changelog/` and its changelog beside them.
+
+The **Bump version** workflow takes the package to release.
+It bumps that package alone, builds its changelog, tags the commit and pushes.
+The tag starts the **Release** workflow, which builds only that package and drafts a GitHub release.
+Publishing the draft runs **Deploy**, which uploads the package to PyPI.
+Running **Release** by hand is a dry run: it builds the chosen package and uploads its dists as an artefact.
