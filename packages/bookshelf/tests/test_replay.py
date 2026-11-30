@@ -15,13 +15,16 @@ import pytest
 from matplotlib.figure import Figure
 
 from bookshelf._core.client import BookshelfClient
+from bookshelf._core.errors import TransportError
 from bookshelf._core.hashing import sha256_hex
+from bookshelf._facade import Bookshelf
 from bookshelf._generated import models
 from bookshelf.cache import ContentCache
 from bookshelf.publisher.bundle import Bundle, BundleActivity, BundleBook, InvalidBundleError
 from bookshelf.publisher.recording import RecordingSink
 from bookshelf.publisher.replay import replay_bundle
-from tests._replay import replay_client, replay_response, replayed
+from tests import _core_payloads as payloads
+from tests._replay import BASE_URL, replay_client, replay_response, replayed
 
 CONFIG_HASH = "sha256:" + "0" * 64
 POINTER_HASH = "sha256:" + "a" * 64
@@ -504,3 +507,19 @@ def test_a_hand_edited_bundle_the_platform_would_refuse_uploads_nothing(
         replay_bundle(edited, client)
 
     assert recorded == []
+
+
+def test_a_replay_timeout_says_a_rerun_converges(tmp_path: Path) -> None:
+    """The server keeps publishing after the client gives up, so the error must not read as a plain failure."""
+    bundle = _derived_bundle(tmp_path / "bundle")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/bundles/replay":
+            raise httpx.ReadTimeout("timed out", request=request)
+        return httpx.Response(200, json=payloads.UPLOAD_EXISTS)
+
+    with (
+        Bookshelf(BASE_URL, auth=None, transport=httpx.MockTransport(handler)) as client,
+        pytest.raises(TransportError, match="converges"),
+    ):
+        replay_bundle(bundle, client)
