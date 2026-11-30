@@ -133,7 +133,7 @@ def _attach(client: BookshelfClient, preview_id: UUID, candidate: _Candidate) ->
             if resource.hash not in by_hash:
                 by_hash[resource.hash] = upload_bytes(
                     client,
-                    candidate.bundle.resource_bytes(resource),
+                    candidate.bundle.resource_path(resource),
                     hash_=resource.hash,
                     content_type=content_type_for(resource.type),
                     preview_id=preview_id,

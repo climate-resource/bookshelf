@@ -50,7 +50,7 @@ def publish_bundle(
         bundle: Loaded bundle to publish.
         bs: Open client used for the replay.
         dry_run: Report what would be sent without sending it.
-        upload_workers: Most files to upload at once, each held in memory while it uploads.
+        upload_workers: Most files to upload at once.
 
     Returns:
         What the publish resolved to.

@@ -270,7 +270,7 @@ def publish(
         DEFAULT_UPLOAD_WORKERS,
         "--upload-workers",
         min=1,
-        help="Most files to upload at once. Each is held in memory while it uploads.",
+        help="Most files to upload at once.",
     ),
     json_output: bool = typer.Option(False, "--json", help="Emit the summary as JSON."),
 ) -> None:

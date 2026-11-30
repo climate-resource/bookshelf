@@ -1045,27 +1045,35 @@ class Bundle:
             raise InvalidBundleError(f"{path} resolves to {resolved}, outside the bundle")
         return resolved
 
-    def resource_bytes(self, record: BundleResource) -> bytes:
-        """Read back the recorded bytes for ``record`` from ``resources/``.
+    def resource_path(self, record: BundleResource) -> Path:
+        """Return the path of the recorded bytes for ``record`` under ``resources/``.
 
         Routes through :func:`resource_filename`.
         A non-canonical ``hash`` in a crafted manifest
         therefore raises :class:`ValueError`
-        instead of reading a traversed path outside ``resources/``,
+        instead of naming a traversed path outside ``resources/``,
         and a byte file that resolves outside the bundle raises :class:`InvalidBundleError`.
         """
-        return self._contained(resource_filename(record.hash, record.type)).read_bytes()
+        return self._contained(resource_filename(record.hash, record.type))
 
-    def svg_bytes(self, record: BundleResource) -> bytes:
-        """Read back the svg companion for ``record`` from ``resources/``.
+    def resource_bytes(self, record: BundleResource) -> bytes:
+        """Read back the recorded bytes for ``record``, guarded as :meth:`resource_path` is."""
+        return self.resource_path(record).read_bytes()
+
+    def svg_path(self, record: BundleResource) -> Path:
+        """Return the path of the svg companion for ``record`` under ``resources/``.
 
         Raises :class:`ValueError` when the record carries no ``svg_hash``,
         and routes through :func:`companion_filename` for the same traversal guard
-        :meth:`resource_bytes` has.
+        :meth:`resource_path` has.
         """
         if record.svg_hash is None:
             raise ValueError(f"resource {record.name!r} records no svg companion")
-        return self._contained(companion_filename(record.svg_hash)).read_bytes()
+        return self._contained(companion_filename(record.svg_hash))
+
+    def svg_bytes(self, record: BundleResource) -> bytes:
+        """Read back the svg companion for ``record``, guarded as :meth:`svg_path` is."""
+        return self.svg_path(record).read_bytes()
 
     def require_framing(self) -> BundleBook:
         """Return the recorded book framing, or raise :class:`InvalidBundleError`.

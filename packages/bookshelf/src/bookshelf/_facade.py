@@ -562,7 +562,7 @@ class Bookshelf:
 
         Args:
             bundle: Bundle directory or an already loaded bundle.
-            upload_workers: Most files to upload at once, each held in memory while it uploads.
+            upload_workers: Most files to upload at once.
 
         Returns:
             What the replay resolved to, the resulting book among it.

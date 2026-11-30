@@ -22,7 +22,7 @@ an input is always registered before whatever consumes it.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from functools import partial
 from pathlib import Path
 
@@ -190,13 +190,6 @@ def _companions(bundle: Bundle) -> list[tuple[BundleResource, str]]:
     ]
 
 
-def _upload(
-    client: BookshelfClient, read: Callable[[], bytes], *, hash_: str, content_type: str
-) -> str:
-    """Read the bytes inside the worker, so only the files in flight are held in memory."""
-    return upload_bytes(client, read(), hash_=hash_, content_type=content_type)
-
-
 def send_bundle(
     client: BookshelfClient,
     bundle: Path | Bundle,
@@ -218,18 +211,18 @@ def send_bundle(
         client.update_volume(book.volume, update)
     managed = _managed(recorded)
     companions = _companions(recorded)
-    reads: list[tuple[Callable[[], bytes], str, str]] = [
-        (partial(recorded.resource_bytes, resource), resource.hash, content_type_for(resource.type))
+    files: list[tuple[Path, str, str]] = [
+        (recorded.resource_path(resource), resource.hash, content_type_for(resource.type))
         for resource in managed
     ]
-    reads += [
-        (partial(recorded.svg_bytes, resource), svg_hash, SVG_CONTENT_TYPE)
+    files += [
+        (recorded.svg_path(resource), svg_hash, SVG_CONTENT_TYPE)
         for resource, svg_hash in companions
     ]
     paths = run_uploads(
         [
-            partial(_upload, client, read, hash_=hash_, content_type=content_type)
-            for read, hash_, content_type in reads
+            partial(upload_bytes, client, path, hash_=hash_, content_type=content_type)
+            for path, hash_, content_type in files
         ],
         workers=upload_workers,
     )
@@ -273,7 +266,7 @@ def replay_bundle(
     Args:
         bundle: Bundle directory or an already loaded bundle.
         bs: Open client used for the upload and the replay.
-        upload_workers: Most files to upload at once, each held in memory while it uploads.
+        upload_workers: Most files to upload at once.
 
     Returns:
         What the replay resolved to, the resulting book among it.
