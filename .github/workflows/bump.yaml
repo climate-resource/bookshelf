@@ -67,7 +67,7 @@ jobs:
             else
               uv version --frozen --package "$PACKAGE" "$@"
             fi
-            NEW_VERSION=$(uv version --frozen --package "$PACKAGE" --short)
+            NEW_VERSION=$(uv version --package "$PACKAGE" --short)
           }
 
           BASE_VERSION=$PROJECT_VERSION

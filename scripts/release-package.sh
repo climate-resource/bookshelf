@@ -18,5 +18,5 @@ case "$1" in
     ;;
 esac
 
-PROJECT_VERSION=$(uv version --frozen --package "$1" --short)
+PROJECT_VERSION=$(uv version --package "$1" --short)
 DIST_NAME="${1//-/_}"
