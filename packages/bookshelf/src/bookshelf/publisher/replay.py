@@ -202,7 +202,7 @@ def send_bundle(client: BookshelfClient, bundle: Path | Bundle) -> models.Bundle
     storage_paths = {
         resource.name: upload_bytes(
             client,
-            recorded.resource_bytes(resource),
+            recorded.resource_path(resource),
             hash_=resource.hash,
             content_type=content_type_for(resource.type),
         )
@@ -211,7 +211,7 @@ def send_bundle(client: BookshelfClient, bundle: Path | Bundle) -> models.Bundle
     svg_paths = {
         resource.name: upload_bytes(
             client,
-            recorded.svg_bytes(resource),
+            recorded.svg_path(resource),
             hash_=svg_hash,
             content_type=SVG_CONTENT_TYPE,
         )
