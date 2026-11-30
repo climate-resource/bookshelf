@@ -90,13 +90,17 @@ def test_a_failed_upload_skips_the_ones_not_started() -> None:
 def test_the_first_failure_is_raised_even_behind_a_slower_one() -> None:
     """Upload 1 fails while upload 0 is still running, then upload 0 fails too."""
     started: list[int] = []
+    one_failing = threading.Event()
 
     def upload(i: int) -> str:
         started.append(i)
         if i == 0:
-            time.sleep(0.2)
+            # The second worker runs upload 1 while this one blocks, so the order is fixed.
+            assert one_failing.wait(timeout=5)
+            time.sleep(0.05)
             raise RuntimeError("upload 0 failed")
         if i == 1:
+            one_failing.set()
             raise RuntimeError("upload 1 failed")
         return str(i)
 
