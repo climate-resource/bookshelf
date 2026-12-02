@@ -1,19 +1,39 @@
 """A long read of a same-Book source held in a local file, as the platform's engine reads it.
 
-A same-Book source is not on the platform until its Book is published,
-so a local render reads it here: filters, then the year window, then ``topN``, then one row per series per year.
+A same-Book source is not on the platform until its Book is published, so a local render reads it here.
+A file spreading its years across columns is filtered, cut to the year window, ranked for ``topN``
+and melted to one row per series per year.
+A file holding its years in a ``year`` column is already long, so its rows are filtered,
+and ``topN`` keeps the leading rows, as the engine does for that layout.
 """
 
-import contextlib
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Any, Literal
 
 import pandas as pd
+import pyarrow as pa
+import pyarrow.csv as pa_csv
+import pyarrow.parquet as pq
 
-from bookshelf._charts.values import LONG_X, LONG_Y, ChartValuesError, is_missing
+from bookshelf._charts.values import (
+    LONG_X,
+    LONG_Y,
+    ChartValuesError,
+    arrow_series,
+    is_missing,
+    is_null,
+)
 from bookshelf._consume.frames import year_label
+
+NO_LONG_SHAPE = "This resource has no year axis, so it has no long shape."
+
+
+def arrow_frame(table: pa.Table) -> pd.DataFrame:
+    """A table as pandas with Arrow types, which keep a null apart from a NaN as the platform does."""
+    frame: pd.DataFrame = table.to_pandas(types_mapper=pd.ArrowDtype)
+    return frame
 
 
 @dataclass(frozen=True)
@@ -32,55 +52,54 @@ class LocalSource:
         compression: Literal["infer", "gzip"] = "infer",
     ) -> "LocalSource":
         """Read a CSV as the platform's reader does: an empty cell is null, and nothing else is."""
-        frame = pd.read_csv(
-            handle,
-            keep_default_na=False,
-            na_values=[""],
-            dtype_backend="numpy_nullable",
-            compression=compression,
+        source: Any = handle
+        if compression == "gzip":
+            source = pa.input_stream(str(handle), compression="gzip")
+        elif isinstance(handle, Path):
+            source = str(handle)
+        table = pa_csv.read_csv(
+            source,
+            convert_options=pa_csv.ConvertOptions(null_values=[""], strings_can_be_null=True),
         )
-        return cls(frame, type=type)
+        return cls(arrow_frame(table), type=type)
 
     @classmethod
     def from_path(cls, path: Path, *, type: str = "timeseries") -> "LocalSource":
         """Read a parquet or CSV file, chosen by its suffix."""
         if path.suffix.lower() in {".parquet", ".pq"}:
-            return cls(pd.read_parquet(path, dtype_backend="numpy_nullable"), type=type)
+            return cls(arrow_frame(pq.read_table(path)), type=type)
         return cls.from_csv(path, type=type)
 
 
-def _wide(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict[int, str]]:
-    """The rows one per series with a column per year, and each year's column."""
+def _arrow_typed(frame: pd.DataFrame) -> pd.DataFrame:
+    if all(isinstance(dtype, pd.ArrowDtype) for dtype in frame.dtypes):
+        return frame
+    return arrow_frame(pa.Table.from_pandas(frame, preserve_index=False))
+
+
+def _year_columns(frame: pd.DataFrame) -> dict[int, str]:
+    """Each year a file spreads across its columns, and the column holding it, in year order."""
     years: dict[int, str] = {}
     for column in frame.columns:
-        if _is_year(column):
+        if year_label(column).isdigit():
             label = int(year_label(column))
             if label in years:
                 raise ChartValuesError(
                     f"Columns '{years[label]}' and '{column}' both hold year {label}."
                 )
             years[label] = str(column)
-    if years:
-        return frame, dict(sorted(years.items()))
-    if not {LONG_X, LONG_Y} <= set(frame.columns):
-        raise ChartValuesError("This resource has no year axis, so it has no long shape.")
-    dimensions = [column for column in frame.columns if column not in (LONG_X, LONG_Y)]
-    series: dict[tuple[Any, ...], dict[str, Any]] = {}
-    for row in frame.astype(object).to_dict(orient="records"):
-        key = tuple(None if is_missing(row[name]) else row[name] for name in dimensions)
-        cells = series.setdefault(key, dict(zip(dimensions, key)))
-        cells[str(int(row[LONG_X]))] = row[LONG_Y]
-    wide = pd.DataFrame(list(series.values()))
-    labels = sorted({int(column) for column in wide.columns if str(column).isdigit()})
-    for name in dimensions:
-        wide[name] = wide[name].astype(frame[name].dtype)
-    for label in labels:
-        wide[str(label)] = wide[str(label)].astype("Float64")
-    return wide, {label: str(label) for label in labels}
+    return dict(sorted(years.items()))
 
 
-def _is_year(column: object) -> bool:
-    return year_label(column).isdigit()
+def _filtered(frame: pd.DataFrame, filters: Mapping[str, list[str]]) -> pd.DataFrame:
+    for column, values in sorted(filters.items()):
+        if column == LONG_X or not values:
+            continue
+        if column not in frame.columns:
+            raise ChartValuesError(f"This resource has no column '{column}'.")
+        keep = frame[column].isin(_coerced(values, frame[column])).fillna(False)
+        frame = frame[keep.astype(bool).to_numpy()]
+    return frame
 
 
 def read_local(
@@ -88,18 +107,15 @@ def read_local(
 ) -> pd.DataFrame:
     """One filter set of *source*, read from *source_file* as long rows."""
     if source_file.type != "timeseries":
-        raise ChartValuesError("This resource has no year axis, so it has no long shape.")
-    wide, years = _wide(source_file.frame)
-    dimensions = [column for column in wide.columns if column not in set(years.values())]
-    for column, values in sorted(filters.items()):
-        if column == LONG_X or not values:
-            continue
-        if column not in wide.columns:
-            raise ChartValuesError(f"This resource has no column '{column}'.")
-        keep = wide[column].isin(_coerced(values, wide[column])).fillna(False)
-        wide = wide[keep.astype(bool).to_numpy()]
+        raise ChartValuesError(NO_LONG_SHAPE)
+    frame = _arrow_typed(source_file.frame)
+    years = _year_columns(frame)
     window = source.get("years") or {}
-    wanted = {int(value) for value in filters.get(LONG_X) or []}
+    listed = filters.get(LONG_X) or []
+    if not years:
+        return _read_long(frame, filters, window, listed, source.get("topN"))
+    wide = _filtered(frame, filters)
+    wanted = {int(value) for value in listed}
     kept = [
         label
         for label in years
@@ -110,23 +126,58 @@ def read_local(
     top_n = source.get("topN")
     if top_n is not None:
         wide = _top(wide, [years[label] for label in kept], top_n)
-    rows = [
-        {
-            **{name: row[name] for name in dimensions},
-            LONG_X: label,
-            LONG_Y: row[years[label]],
-        }
-        for row in wide.astype(object).to_dict(orient="records")
+    dimensions = [column for column in wide.columns if column not in set(years.values())]
+    records = wide.astype(object).to_dict(orient="records")
+    columns: dict[str, Any] = {
+        name: _arrow_series([row[name] for row in records for _ in kept], wide[name].dtype)
+        for name in dimensions
+    }
+    columns[LONG_X] = _arrow_series([label for _ in records for label in kept], pa.int64())
+    values = [row[years[label]] for row in records for label in kept]
+    numeric = all(
+        pd.api.types.is_numeric_dtype(wide[years[label]])
+        and not pd.api.types.is_bool_dtype(wide[years[label]])
         for label in kept
-    ]
-    long = pd.DataFrame(rows, columns=[*dimensions, LONG_X, LONG_Y])
-    for name in dimensions:
-        long[name] = long[name].astype(wide[name].dtype)
-    long[LONG_X] = long[LONG_X].astype("Int64")
+    )
     # A value that is no number is left as read, so the values layout names the source it came from.
-    with contextlib.suppress(TypeError, ValueError):
-        long[LONG_Y] = pd.to_numeric(long[LONG_Y]).astype("Float64")
-    return long
+    columns[LONG_Y] = (
+        _arrow_series(values, pa.float64()) if numeric else pd.Series(values, dtype=object)
+    )
+    return pd.DataFrame(columns, columns=[*dimensions, LONG_X, LONG_Y])
+
+
+def _arrow_series(values: list[Any], dtype: Any) -> "pd.Series[Any]":  # noqa: ANN401
+    arrow_type = dtype.pyarrow_dtype if isinstance(dtype, pd.ArrowDtype) else dtype
+    return arrow_series(values, arrow_type)
+
+
+def _read_long(
+    frame: pd.DataFrame,
+    filters: Mapping[str, list[str]],
+    window: Mapping[str, Any],
+    listed: list[str],
+    top_n: int | None,
+) -> pd.DataFrame:
+    """Rows of a file holding its years in a column: filtered by row, and cut to the first ``topN``."""
+    if LONG_X not in frame.columns:
+        raise ChartValuesError(NO_LONG_SHAPE)
+    if frame[LONG_X].isna().any():
+        raise ChartValuesError(f"A row of this resource has no '{LONG_X}'.")
+    frame = _filtered(frame, filters)
+    year = frame[LONG_X]
+    if listed:
+        # Listed years answer the selection alone, as the engine's row predicate does.
+        keep = year.isin(_coerced(listed, year))
+    else:
+        keep = pd.Series(True, index=frame.index)
+        if window.get("min") is not None:
+            keep &= year >= window["min"]
+        if window.get("max") is not None:
+            keep &= year <= window["max"]
+    frame = frame[keep.fillna(False).astype(bool).to_numpy()]
+    if top_n is not None:
+        frame = frame.head(top_n)
+    return frame.reset_index(drop=True)
 
 
 def _coerced(values: list[str], column: "pd.Series[Any]") -> set[Any]:
@@ -140,17 +191,37 @@ def _coerced(values: list[str], column: "pd.Series[Any]") -> set[Any]:
             return {float(value) for value in values}
     except (TypeError, ValueError) as exc:
         raise ChartValuesError(
-            f"Cannot coerce value(s) {values!r} to {column.dtype}: {exc}"
+            f"Cannot coerce value(s) {values!r} to {_type_name(column)}: {exc}"
         ) from exc
     return set(values)
 
 
+def _type_name(column: "pd.Series[Any]") -> str:
+    """A column's type as the platform names it."""
+    if pd.api.types.is_integer_dtype(column):
+        return "Int64"
+    if pd.api.types.is_float_dtype(column):
+        return "Float64"
+    return str(column.dtype)
+
+
+def _rankable(value: object) -> float | None:
+    """A cell as the engine ranks it: a number, or absent when it is null, NaN or not a number."""
+    if is_null(value):
+        return None
+    try:
+        number = float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+    return None if is_missing(number) else number
+
+
 def _top(wide: pd.DataFrame, columns: list[str], top_n: int) -> pd.DataFrame:
-    """The *top_n* series with the largest latest non-null value, ties kept in file order."""
+    """The *top_n* series with the largest latest value, ties kept in file order."""
 
     def latest(row: Mapping[Any, Any]) -> float | None:
-        values = [row[column] for column in columns if not is_missing(row[column])]
-        return float(values[-1]) if values else None
+        values = [number for column in columns if (number := _rankable(row[column])) is not None]
+        return values[-1] if values else None
 
     scores = [latest(row) for row in wide.astype(object).to_dict(orient="records")]
     order = sorted(
@@ -160,4 +231,4 @@ def _top(wide: pd.DataFrame, columns: list[str], top_n: int) -> pd.DataFrame:
     return wide.iloc[order[:top_n]]
 
 
-__all__ = ["LocalSource", "read_local"]
+__all__ = ["LocalSource", "arrow_frame", "read_local"]

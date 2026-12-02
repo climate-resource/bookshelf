@@ -60,7 +60,7 @@ def test_the_preview_page_draws_the_chart_in_a_browser(tmp_path: Path) -> None:
             page = browser.new_page()
             errors: list[str] = []
             page.on("pageerror", lambda error: errors.append(str(error)))
-            page.goto(f"http://127.0.0.1:{server.server_address[1]}/")
+            page.goto(server.url)
             page.wait_for_selector("#chart svg", timeout=15_000)
             browser.close()
         assert errors == []

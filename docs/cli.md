@@ -401,6 +401,7 @@ Options:
 - `--watch`: Redraw whenever the file changes.
 - `--data <str>`: A same-Book source's file as NAME=PATH (CSV or parquet), read as a timeseries. Repeatable.
 - `--bundle <path>`: A recorded bundle whose entries feed same-Book sources. Defaults to ./bundle when it exists.
+- `--volume <str>`: The volume same-Book rows name as their source. Defaults to the recorded bundle's, else blank.
 - `--port <int>`: Port to serve on. 0 picks a free one.  \[default: 0]
 - `--open / --no-open`: Open the page in the default browser.  \[default: open]
 
@@ -409,8 +410,16 @@ Options:
 Write the values the chart's publish would write, and draw it as a PNG.
 
 The values go to CHART.values.csv and CHART.values.parquet, named after the bundle file.
-A same-Book source's rows name their Book 'draft', since it has no edition until it is published.
 The PNG goes to CHART.png, and needs the charts extra and Chromium.
+
+Where the local values can differ from the publish's:
+
+
+- A same-Book source's rows name their Book 'draft', since it has no edition until it is published,
+  and their volume is --volume, the recorded bundle's, or blank.
+- A pinned source's topN goes through the platform's long read, which caps it at 100000.
+- A pinned source that lists years in a filter and also sets a year window reads the years
+  inside the window, which is the publish's answer for a file with a column per year.
 
 ```console
 $ bookshelf charts render [OPTIONS] {chart}
@@ -425,6 +434,7 @@ Options:
 - `--out <path>`: Directory to write into.  \[default: .]
 - `--data <str>`: A same-Book source's file as NAME=PATH (CSV or parquet), read as a timeseries. Repeatable.
 - `--bundle <path>`: A recorded bundle whose entries feed same-Book sources. Defaults to ./bundle when it exists.
+- `--volume <str>`: The volume same-Book rows name as their source. Defaults to the recorded bundle's, else blank.
 - `--width <int range>`: Image width in CSS pixels.  \[default: 1200; 320&lt;=x&lt;=4000]
 - `--image / --no-image`: Draw the PNG, or write the values only.  \[default: image]
 - `--json`: Emit the summary as JSON.

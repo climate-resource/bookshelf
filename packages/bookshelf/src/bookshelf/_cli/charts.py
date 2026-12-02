@@ -45,6 +45,9 @@ charts_app = command_group("Preview and render chart bundles before they are pub
 _DATA_HELP = (
     "A same-Book source's file as NAME=PATH (CSV or parquet), read as a timeseries. Repeatable."
 )
+_VOLUME_HELP = (
+    "The volume same-Book rows name as their source. Defaults to the recorded bundle's, else blank."
+)
 _BUNDLE_HELP = (
     "A recorded bundle whose entries feed same-Book sources. Defaults to ./bundle when it exists."
 )
@@ -92,9 +95,10 @@ def _recorded(bundle_dir: Path | None, names: set[str]) -> tuple[dict[str, Local
 class _Sources:
     """Builds a chart's sources afresh for each version of the chart, opening the deployment only once."""
 
-    def __init__(self, data: list[str], bundle_dir: Path | None) -> None:
+    def __init__(self, data: list[str], bundle_dir: Path | None, volume: str | None) -> None:
         self._data = data
         self._bundle_dir = bundle_dir
+        self._volume = volume
         self._stack = contextlib.ExitStack()
         self._pinned: PinnedReads | None = None
 
@@ -109,7 +113,7 @@ class _Sources:
         siblings.update(_data_files(self._data))
         if self._pinned is None and any("volume" in source for source in master["sources"]):
             self._pinned = PinnedReads(self._stack.enter_context(Bookshelf(base_url())))
-        return ChartSources(siblings, pinned=self._pinned, volume=volume)
+        return ChartSources(siblings, pinned=self._pinned, volume=self._volume or volume)
 
     def values(self, master: Mapping[str, Any]) -> Any:  # noqa: ANN401
         return self.for_chart(master).values(master)
@@ -141,6 +145,7 @@ def preview(
     watch: bool = typer.Option(False, "--watch", help="Redraw whenever the file changes."),
     data: list[str] = typer.Option([], "--data", help=_DATA_HELP),
     bundle_dir: Path | None = typer.Option(None, "--bundle", help=_BUNDLE_HELP),
+    volume: str | None = typer.Option(None, "--volume", help=_VOLUME_HELP),
     port: int = typer.Option(0, "--port", help="Port to serve on. 0 picks a free one."),
     open_browser: bool = typer.Option(
         True, "--open/--no-open", help="Open the page in the default browser."
@@ -151,11 +156,11 @@ def preview(
     Prints the page's address, and serves it until interrupted.
     Errors in the bundle or its sources show on the page, over the last good drawing.
     """
-    with _chart_errors(), _Sources(data, bundle_dir) as sources:
+    with _chart_errors(), _Sources(data, bundle_dir, volume) as sources:
         payload = ChartPayload(chart, sources.values, watch=watch)
         _note_renderer(newest_renderer())
         server = serve(payload, port=port)
-        url = f"http://127.0.0.1:{server.server_address[1]}/"
+        url = server.url
         emit(url)
         if open_browser:
             webbrowser.open(url)
@@ -173,6 +178,7 @@ def render(
     out: Path = typer.Option(Path("."), "--out", help="Directory to write into."),
     data: list[str] = typer.Option([], "--data", help=_DATA_HELP),
     bundle_dir: Path | None = typer.Option(None, "--bundle", help=_BUNDLE_HELP),
+    volume: str | None = typer.Option(None, "--volume", help=_VOLUME_HELP),
     width: int = typer.Option(
         1200, "--width", min=320, max=4000, help="Image width in CSS pixels."
     ),
@@ -184,10 +190,18 @@ def render(
     """Write the values the chart's publish would write, and draw it as a PNG.
 
     The values go to CHART.values.csv and CHART.values.parquet, named after the bundle file.
-    A same-Book source's rows name their Book 'draft', since it has no edition until it is published.
     The PNG goes to CHART.png, and needs the charts extra and Chromium.
+
+    Where the local values can differ from the publish's:
+
+    \b
+    - A same-Book source's rows name their Book 'draft', since it has no edition until it is published,
+      and their volume is --volume, the recorded bundle's, or blank.
+    - A pinned source's topN goes through the platform's long read, which caps it at 100000.
+    - A pinned source that lists years in a filter and also sets a year window reads the years
+      inside the window, which is the publish's answer for a file with a column per year.
     """
-    with _chart_errors(), _Sources(data, bundle_dir) as sources:
+    with _chart_errors(), _Sources(data, bundle_dir, volume) as sources:
         try:
             master = load_chart(chart)
         except OSError as exc:

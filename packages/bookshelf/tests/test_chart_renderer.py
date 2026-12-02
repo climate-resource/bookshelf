@@ -3,6 +3,7 @@
 import subprocess
 import sys
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
@@ -95,8 +96,17 @@ class _Socket:
 class _Fake:
     """Playwright's sync API, as far as the drawer reaches into it."""
 
-    def __init__(self, result: dict[str, Any], *, launch_error: str | None = None) -> None:
+    def __init__(
+        self,
+        result: dict[str, Any],
+        *,
+        launch_error: str | None = None,
+        evaluate_error: str | None = None,
+    ) -> None:
         self.result = result
+        self.evaluate_error = evaluate_error
+        self.listeners: dict[str, Any] = {}
+        self.launch_options: dict[str, Any] = {}
         self.launch_error = launch_error
         self.routes: dict[str, Any] = {}
         self.sockets: dict[str, Any] = {}
@@ -115,7 +125,8 @@ class _Fake:
     def __exit__(self, *exc: object) -> None:
         pass
 
-    def launch(self) -> "_Fake":
+    def launch(self, **options: Any) -> "_Fake":
+        self.launch_options = options
         if self.launch_error:
             raise RuntimeError(self.launch_error)
         return self
@@ -138,7 +149,15 @@ class _Fake:
 
     def evaluate(self, script: str, payload: Any) -> dict[str, Any]:
         self.evaluated = (script, payload)
+        if self.evaluate_error:
+            raise RuntimeError(self.evaluate_error)
         return self.result
+
+    def on(self, event: str, handler: Any) -> None:
+        self.listeners[event] = handler
+
+    def is_closed(self) -> bool:
+        return False
 
     def locator(self, selector: str) -> "_Fake":
         assert selector == "#chart"
@@ -180,6 +199,26 @@ def test_a_draw_loads_only_the_bundle_under_the_pinned_settings() -> None:
     fake.sockets["**/*"](socket)
     assert socket.closed is not None and socket.closed["code"] == 1008
     assert fake.closed
+
+
+def test_a_bundle_that_throws_is_a_failed_draw_naming_the_error() -> None:
+    fake = _Fake({}, evaluate_error="TypeError: rows is not iterable")
+    result = draw_png(CHART, [], renderer="charts-r1", playwright=fake)
+    assert (result.status, result.reason, result.png) == ("failed", "renderer-error", None)
+    assert result.errors == ("TypeError: rows is not iterable",)
+
+
+def test_a_popup_the_page_opens_is_closed_and_the_blocker_stays_on() -> None:
+    fake = _Fake({"ok": True, "status": "drawn", "errors": []})
+    draw_png(CHART, [], renderer="charts-r1", playwright=fake)
+    assert fake.launch_options == {"ignore_default_args": ["--disable-popup-blocking"]}
+    popup, own = Mock(), Mock()
+    popup.opener.return_value = object()
+    own.opener.return_value = None
+    fake.listeners["page"](popup)
+    fake.listeners["page"](own)
+    popup.close.assert_called_once()
+    own.close.assert_not_called()
 
 
 def test_a_chart_the_bundle_cannot_draw_returns_why_and_no_image() -> None:

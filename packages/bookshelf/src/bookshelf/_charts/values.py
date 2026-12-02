@@ -6,12 +6,14 @@ The vectors in ``tests/chart_values`` were taken from the platform's publish and
 """
 
 import io
+import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 from typing import Any
 
 import pandas as pd
+import pyarrow as pa
 
 ORIGIN_COLUMNS = ("source_volume", "source_book", "source_resource", "source_id", "source_panel")
 
@@ -112,13 +114,28 @@ class SourceRows:
     frame: pd.DataFrame
 
 
+def is_null(value: object) -> bool:
+    """Whether a cell is null. A NaN is a value, as it is to the platform."""
+    return value is None or value is pd.NA
+
+
 def is_missing(value: object) -> bool:
-    return value is None or value is pd.NA or (isinstance(value, float) and value != value)
+    """Whether a cell is null or NaN, neither of which a chart draws."""
+    return is_null(value) or (isinstance(value, float) and math.isnan(value))
 
 
 def _sort_key(value: object) -> tuple[bool, Any]:
     # Nulls sort last, as the platform's polars sort puts them.
-    return (True, "") if is_missing(value) else (False, value)
+    return (True, "") if is_null(value) else (False, value)
+
+
+def arrow_series(values: Sequence[Any], arrow_type: pa.DataType) -> "pd.Series[Any]":
+    """A column of *values* with an Arrow type, keeping a NaN apart from a null."""
+    array = pa.array([None if is_null(value) else value for value in values], type=arrow_type)
+    series: pd.Series[Any] = pa.chunked_array([array], type=arrow_type).to_pandas(
+        types_mapper=pd.ArrowDtype
+    )
+    return series
 
 
 def values_frame(parts: Sequence[SourceRows], *, x: str, y: str) -> pd.DataFrame:
@@ -151,14 +168,14 @@ def values_frame(parts: Sequence[SourceRows], *, x: str, y: str) -> pd.DataFrame
         )
         conformed = conformed.iloc[order].reset_index(drop=True)
         for name in ORIGIN_COLUMNS:
-            conformed[name] = pd.Series([part.origin[name]] * len(conformed), dtype="string")
+            conformed[name] = arrow_series([part.origin[name]] * len(conformed), pa.string())
         laid_out.append(conformed)
     if not laid_out:
         return pd.DataFrame(
             {
-                x: pd.Series(dtype="Int64"),
-                y: pd.Series(dtype="Float64"),
-                **{name: pd.Series(dtype="string") for name in ORIGIN_COLUMNS},
+                x: arrow_series([], pa.int64()),
+                y: arrow_series([], pa.float64()),
+                **{name: arrow_series([], pa.string()) for name in ORIGIN_COLUMNS},
             }
         )
     return pd.concat(laid_out, ignore_index=True)
@@ -168,39 +185,64 @@ def _conform(frame: pd.DataFrame, *, x: str, y: str, dimensions: Sequence[str]) 
     """One source's rows in the shared column order and types."""
     size = len(frame)
     columns = {
-        x: _numbers(frame[x], "Int64") if x in frame else pd.Series([pd.NA] * size, dtype="Int64"),
-        y: _numbers(frame[y], "Float64")
+        x: _numbers(frame[x], pa.int64())
+        if x in frame
+        else arrow_series([None] * size, pa.int64()),
+        y: _numbers(frame[y], pa.float64())
         if y in frame
-        else pd.Series([pd.NA] * size, dtype="Float64"),
+        else arrow_series([None] * size, pa.float64()),
     }
     for name in dimensions:
         columns[name] = (
-            _text(frame[name]) if name in frame else pd.Series([pd.NA] * size, dtype="string")
+            _text(frame[name]) if name in frame else arrow_series([None] * size, pa.string())
         )
     return pd.DataFrame({name: column.reset_index(drop=True) for name, column in columns.items()})
 
 
-def _numbers(column: "pd.Series[Any]", dtype: str) -> "pd.Series[Any]":
+def _numbers(column: "pd.Series[Any]", arrow_type: pa.DataType) -> "pd.Series[Any]":
+    values = column.astype(object).tolist()
     if pd.api.types.is_bool_dtype(column) or not (
-        pd.api.types.is_numeric_dtype(column) or column.isna().all()
+        pd.api.types.is_numeric_dtype(column) or all(is_null(value) for value in values)
     ):
-        bad = next(value for value in column if not is_missing(value))
+        bad = next(value for value in values if not is_null(value))
         raise ValueError(f"{bad!r} is not a number")
-    converted: pd.Series[Any] = column.astype(dtype)  # type: ignore[call-overload]
-    return converted
+    if pa.types.is_integer(arrow_type):
+        values = [value if is_null(value) else int(value) for value in values]
+    return arrow_series(values, arrow_type)
+
+
+def polars_text(value: float) -> str:
+    """A float as the platform's cast to text writes it: Python's shortest form, with polars' exponents.
+
+    Polars writes ``NaN``, keeps decimal notation down to 1e-5 where Python turns scientific at 1e-4,
+    and writes a negative exponent without its leading zero.
+    """
+    if math.isnan(value):
+        return "NaN"
+    written = repr(value)
+    if "e" not in written:
+        return written
+    mantissa, _, exponent = written.partition("e")
+    power = int(exponent)
+    if power == -5:
+        sign = "-" if mantissa.startswith("-") else ""
+        digits = mantissa.lstrip("-").replace(".", "").rstrip("0") or "0"
+        return f"{sign}0.0000{digits}"
+    return f"{mantissa}e{'+' if power > 0 else '-'}{abs(power)}"
 
 
 def _text(column: "pd.Series[Any]") -> "pd.Series[Any]":
     """A dimension as the platform's cast to text writes it."""
     if pd.api.types.is_bool_dtype(column):
-        return column.map(
-            lambda value: pd.NA if is_missing(value) else ("true" if value else "false")
-        ).astype("string")
-    if pd.api.types.is_float_dtype(column):
-        return column.map(lambda value: pd.NA if is_missing(value) else repr(float(value))).astype(
-            "string"
-        )
-    return column.astype("string")
+        convert: Any = lambda value: "true" if value else "false"  # noqa: E731
+    elif pd.api.types.is_float_dtype(column):
+        convert = polars_text
+    else:
+        convert = str
+    values = column.astype(object).tolist()
+    return arrow_series(
+        [None if is_null(value) else convert(value) for value in values], pa.string()
+    )
 
 
 def _js_number(value: float) -> str:
@@ -216,12 +258,10 @@ def as_text(column: "pd.Series[Any]") -> "pd.Series[Any]":
     A null stays null, so it never matches an option.
     """
     if pd.api.types.is_bool_dtype(column):
-        return column.map(
-            lambda value: pd.NA if is_missing(value) else ("true" if value else "false")
-        )
+        return column.map(lambda value: pd.NA if is_null(value) else ("true" if value else "false"))
     if pd.api.types.is_float_dtype(column):
-        return column.map(lambda value: pd.NA if is_missing(value) else _js_number(float(value)))
-    return column.map(lambda value: pd.NA if is_missing(value) else str(value))
+        return column.map(lambda value: pd.NA if is_null(value) else _js_number(float(value)))
+    return column.map(lambda value: pd.NA if is_null(value) else str(value))
 
 
 def drawn(
@@ -265,7 +305,7 @@ def _is_series(
 
 
 def _equals(cell: object, wanted: object) -> bool:
-    return not is_missing(cell) and cell == wanted
+    return not is_null(cell) and cell == wanted
 
 
 def read_source_rows(
@@ -295,7 +335,7 @@ def read_source_rows(
         keys = (
             frame[[*dimensions, LONG_X]]
             .astype(object)
-            .map(lambda value: None if is_missing(value) else value)
+            .map(lambda value: None if is_null(value) else value)
         )
         frame = frame[~keys.duplicated(keep="first").to_numpy()].reset_index(drop=True)
     for excluded in source.get("exclude") or []:
@@ -332,7 +372,6 @@ def derive_values(
 
 def values_parquet(frame: pd.DataFrame) -> bytes:
     """The values as parquet, with the column types the platform's entry has."""
-    import pyarrow as pa
     import pyarrow.parquet as pq
 
     table = pa.Table.from_pandas(frame, preserve_index=False).replace_schema_metadata(None)

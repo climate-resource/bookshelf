@@ -116,6 +116,23 @@ def test_a_filter_set_reading_no_year_keeps_later_series_apart(
     ]
 
 
+def test_a_source_the_platform_cannot_place_names_the_source(
+    platform: tuple[Bookshelf, list[httpx.Request]],
+) -> None:
+    shelf, _ = platform
+    master = {"version": 1, "spec": SPEC, "sources": [{**PINNED, "resource": "elsewhere"}]}
+    with pytest.raises(
+        ChartValuesError, match="^Source 'hist': primap-hist v2.6 e001 'elsewhere': "
+    ):
+        ChartSources({}, pinned=PinnedReads(shelf)).values(master)
+
+
+def test_numeric_filter_values_are_written_as_the_platform_reads_them() -> None:
+    params = long_read_params({"id": "a"}, {"tier": [1, 2.0, True]})  # type: ignore[list-item]
+    assert params is not None
+    assert params["tier.in"] == "1,2,true"
+
+
 def test_a_redraw_repeats_no_read(platform: tuple[Bookshelf, list[httpx.Request]]) -> None:
     shelf, reads = platform
     pinned = PinnedReads(shelf)

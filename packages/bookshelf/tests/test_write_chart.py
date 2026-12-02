@@ -25,7 +25,7 @@ FIGURE = {
 WIDE = pd.DataFrame({"scenario": ["ssp1", "ssp2"], "2000": [1.0, 3.0], "2001": [2.0, 4.0]})
 
 
-def _book(bundle: Bundle, cache: Path) -> object:
+def _book(bundle: Bundle, cache: Path) -> DraftBook:
     sink = RecordingSink(bundle, Mock(spec=BookshelfClient), ContentCache(cache))
     return sink.draft_book("my-dataset", version="v1.0.0", license="MIT")
 
@@ -37,8 +37,8 @@ def test_a_chart_records_its_data_as_a_timeseries_it_names(
     bundle = Bundle(tmp_path / "bundle")
     book = _book(bundle, tmp_path / "cache")
 
-    book.write_chart("warming", chart, data=WIDE)  # type: ignore[attr-defined]
-    book.publish()  # type: ignore[attr-defined]
+    book.write_chart("warming", chart, data=WIDE)
+    book.publish()
 
     values, recorded = bundle.manifest.resources
     assert (values.name, values.type, values.format) == ("warming-data", "timeseries", "parquet")
@@ -55,7 +55,7 @@ def test_a_chart_file_is_recorded_as_written(tmp_path: Path) -> None:
     bundle = Bundle(tmp_path / "bundle")
     book = _book(bundle, tmp_path / "cache")
 
-    book.write_chart("warming", path)  # type: ignore[attr-defined]
+    book.write_chart("warming", path)
 
     (recorded,) = bundle.manifest.resources
     assert bundle.resource_bytes(recorded) == path.read_bytes()
@@ -67,7 +67,7 @@ def test_data_the_chart_does_not_name_records_nothing(tmp_path: Path) -> None:
     chart = {**CHART, "sources": [{"id": "warming", "resource": "elsewhere"}]}
 
     with pytest.raises(ValueError, match="names no source 'warming-data'"):
-        book.write_chart("warming", chart, data=WIDE)  # type: ignore[attr-defined]
+        book.write_chart("warming", chart, data=WIDE)
 
     assert bundle.manifest.resources == []
 
@@ -92,7 +92,7 @@ def test_a_bundle_the_platform_would_refuse_records_nothing(
     book = _book(bundle, tmp_path / "cache")
 
     with pytest.raises(ChartBundleError, match=problem):
-        book.write_chart("warming", chart)  # type: ignore[attr-defined]
+        book.write_chart("warming", chart)
 
     assert bundle.manifest.resources == []
 

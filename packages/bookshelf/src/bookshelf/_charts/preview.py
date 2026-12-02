@@ -2,12 +2,14 @@
 
 The page is the renderer bundle with a small script that polls ``/payload``,
 which answers the chart and its values as JSON, so the browser needs nothing but this server.
-It listens on the loopback interface only, and answers only requests addressed to it by name,
-so another site cannot read a chart's values through the browser.
+It listens on the loopback interface only, under a path secret to each run,
+and answers only requests addressed to it by name,
+so neither another site nor another user of the machine can read a chart's values.
 """
 
 import hashlib
 import json
+import secrets
 import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -35,13 +37,15 @@ _SCRIPT = """
   async function draw() {
     if (!latest) return;
     if (latest.error) { show(latest.error); return; }
+    // The page carries one renderer, so a chart that needs another reloads into it.
+    if (latest.renderer !== RENDERER) { location.reload(); return; }
     const width = Math.max(320, Math.min(window.innerWidth - 32, 1600));
     const result = await window.drawChart({ resource: latest.resource, rows: latest.rows, width, scale: 1 });
     show(result.ok ? "" : [result.reason, ...result.errors].filter(Boolean).join("\\n"));
   }
   async function poll() {
     try {
-      const response = await fetch("/payload", { cache: "no-store", headers: etag ? { "If-None-Match": etag } : {} });
+      const response = await fetch("payload", { cache: "no-store", headers: etag ? { "If-None-Match": etag } : {} });
       if (response.status === 200) {
         etag = response.headers.get("ETag");
         latest = await response.json();
@@ -57,6 +61,8 @@ _SCRIPT = """
 })();
 </script>
 """.replace("POLL_MS", str(POLL_MS))
+# A local process can address the loopback interface too, so the page lives under a path only this run knows.
+TOKEN_BYTES = 16
 
 # The bundle carries its script, styles and fonts inline, and its schema validator compiles with eval.
 # The page fetches nothing but its own payload.
@@ -66,9 +72,9 @@ CONTENT_SECURITY_POLICY = (
 )
 
 
-def preview_page(html: bytes) -> bytes:
+def preview_page(html: bytes, renderer: str) -> bytes:
     """The renderer bundle with the polling script added before its closing body tag."""
-    script = _SCRIPT.encode()
+    script = _SCRIPT.replace("RENDERER", json.dumps(renderer), 1).encode()
     at = html.rfind(b"</body>")
     return html + script if at < 0 else html[:at] + script + html[at:]
 
@@ -82,6 +88,7 @@ class ChartPayload:
     watch: bool = True
     _stamp: tuple[int, int] | None = None
     _body: bytes = b""
+    renderer: str | None = None
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
     def current(self) -> tuple[str, bytes]:
@@ -104,6 +111,7 @@ class ChartPayload:
             rows = values_rows(self.values(master))
         except Exception as exc:
             return {"error": f"{self.path.name}: {exc}"}
+        self.renderer = renderer
         return {"resource": master, "rows": rows, "renderer": renderer}
 
 
@@ -112,9 +120,23 @@ def newest_renderer() -> str:
     return str(registry()["renderers"][-1]["id"])
 
 
-def serve(payload: ChartPayload, *, port: int = 0) -> ThreadingHTTPServer:
-    """A server on the loopback interface answering the page and its payload. The caller runs it."""
-    page = preview_page(bundle(newest_renderer()))
+class PreviewServer(ThreadingHTTPServer):
+    """The preview's server, which answers only under its own secret path."""
+
+    token: str
+
+    @property
+    def url(self) -> str:
+        """The page's address, which carries the secret path."""
+        return f"http://127.0.0.1:{self.server_address[1]}/{self.token}/"
+
+
+def serve(payload: ChartPayload, *, port: int = 0) -> PreviewServer:
+    """A server on the loopback interface answering the page and its payload. The caller runs it.
+
+    The page draws with the renderer the chart needs, or the newest one while the chart cannot be read.
+    """
+    token = secrets.token_urlsafe(TOKEN_BYTES)
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
@@ -123,13 +145,15 @@ def serve(payload: ChartPayload, *, port: int = 0) -> ThreadingHTTPServer:
             if self.headers.get("Host") not in allowed:
                 self.send_error(HTTPStatus.FORBIDDEN, "The preview answers only on its own address")
                 return
-            if self.path == "/":
+            if self.path == f"/{token}/":
+                payload.current()
+                renderer = payload.renderer or newest_renderer()
                 self._answer(
-                    page,
+                    preview_page(bundle(renderer), renderer),
                     "text/html; charset=utf-8",
                     {"Content-Security-Policy": CONTENT_SECURITY_POLICY},
                 )
-            elif self.path == "/payload":
+            elif self.path == f"/{token}/payload":
                 etag, body = payload.current()
                 if self.headers.get("If-None-Match") == etag:
                     self.send_response(HTTPStatus.NOT_MODIFIED)
@@ -153,7 +177,9 @@ def serve(payload: ChartPayload, *, port: int = 0) -> ThreadingHTTPServer:
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
             del format, args
 
-    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server = PreviewServer(("127.0.0.1", port), Handler)
+    server.token = token
+    return server
 
 
-__all__ = ["ChartPayload", "newest_renderer", "preview_page", "serve"]
+__all__ = ["ChartPayload", "PreviewServer", "newest_renderer", "preview_page", "serve"]

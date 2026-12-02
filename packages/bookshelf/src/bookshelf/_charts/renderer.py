@@ -171,7 +171,8 @@ def draw_png(
 
     with (playwright or _sync_playwright)() as driver:
         try:
-            browser = driver.chromium.launch()
+            # Playwright turns the popup blocker off, and nothing a chart draws opens a window.
+            browser = driver.chromium.launch(ignore_default_args=["--disable-popup-blocking"])
         except Exception as exc:
             if "playwright install" in str(exc):
                 raise ChartsExtraMissingError(CHROMIUM_HINT) from exc
@@ -186,12 +187,19 @@ def draw_png(
             )
             context.route("**/*", only_the_bundle)
             context.route_web_socket("**/*", refuse_web_socket)
+            context.on("page", _close_popup)
             page = context.new_page()
             page.goto(url, timeout=PAGE_LOAD_TIMEOUT_MS)
-            result: dict[str, Any] = page.evaluate(
-                "input => window.drawChart(input)",
-                {"resource": master, "rows": rows, "width": width, "scale": scale},
-            )
+            try:
+                result: dict[str, Any] = page.evaluate(
+                    "input => window.drawChart(input)",
+                    {"resource": master, "rows": rows, "width": width, "scale": scale},
+                )
+            except Exception as exc:
+                if page.is_closed():
+                    raise
+                # The bundle threw rather than reporting, which drawing the same chart again repeats.
+                result = {"status": "failed", "reason": "renderer-error", "errors": [str(exc)]}
             png = None
             if result.get("ok"):
                 png = page.locator("#chart").screenshot(
@@ -207,6 +215,11 @@ def draw_png(
         errors=tuple(result.get("errors", [])),
         warnings=tuple(result.get("warnings", [])),
     )
+
+
+def _close_popup(page: Any) -> None:  # noqa: ANN401
+    if page.opener() is not None:
+        page.close()
 
 
 __all__ = [

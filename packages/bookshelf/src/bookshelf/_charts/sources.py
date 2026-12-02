@@ -11,10 +11,13 @@ from functools import partial
 from typing import TYPE_CHECKING, Any
 
 import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
 
-from bookshelf._charts.local import LocalSource, read_local
-from bookshelf._charts.values import LONG_X, LONG_Y, ChartValuesError, Reader, derive_values
+from bookshelf._charts.local import LocalSource, arrow_frame, read_local
+from bookshelf._charts.values import LONG_X, ChartValuesError, Reader, derive_values
 from bookshelf._consume.selection import in_list_value
+from bookshelf._core import errors
 
 if TYPE_CHECKING:
     from bookshelf._facade import Bookshelf
@@ -33,7 +36,7 @@ def long_read_params(
     params = {"$shape": "long"}
     for column, values in sorted(filters.items()):
         if column != LONG_X and values:
-            params[f"{column}.in"] = ",".join(in_list_value(str(value)) for value in values)
+            params[f"{column}.in"] = ",".join(in_list_value(value) for value in values)
     window = source.get("years") or {}
     low, high = window.get("min"), window.get("max")
     if filters.get(LONG_X):
@@ -76,27 +79,39 @@ class PinnedReads:
         wanted = source.get("trackingId")
         if wanted is not None and wanted.lower() != tracking_id.lower():
             raise ChartValuesError(
-                f"Source '{source['id']}' names trackingId {wanted}, "
-                f"but {key[0]} {key[1]} e{key[2]:03} '{key[3]}' places {tracking_id}"
+                f"it names trackingId {wanted}, but {_placement(source)} places {tracking_id}"
             )
         return tracking_id
 
     def read(self, source: Mapping[str, Any], filters: Mapping[str, list[str]]) -> pd.DataFrame:
         """One filter set of a pinned source, as long rows."""
-        tracking_id = self.tracking_id(source)
-        params = long_read_params(source, filters)
-        if params is None:
-            return pd.DataFrame(
-                {LONG_X: pd.Series(dtype="Int64"), LONG_Y: pd.Series(dtype="Float64")}
-            )
-        key = (tracking_id, tuple(sorted(params.items())))
-        if key not in self._reads:
-            payload = self.shelf._client.query_resource_data(
-                tracking_id, format="parquet", filters=params
-            )
-            content = getattr(payload, "content", b"")
-            self._reads[key] = pd.read_parquet(io.BytesIO(content), dtype_backend="numpy_nullable")
+        try:
+            tracking_id = self.tracking_id(source)
+            params = long_read_params(source, filters)
+            if params is None:
+                return arrow_frame(pa.table({LONG_X: pa.array([], pa.int64())}))
+            key = (tracking_id, tuple(sorted(params.items())))
+            if key not in self._reads:
+                payload = self.shelf._client.query_resource_data(
+                    tracking_id, format="parquet", filters=params
+                )
+                content = getattr(payload, "content", b"")
+                self._reads[key] = arrow_frame(pq.read_table(io.BytesIO(content)))
+        except _SOURCE_PROBLEMS as exc:
+            # The platform's answer about one source, so it is reported against that source.
+            raise ChartValuesError(f"{_placement(source)}: {exc}") from exc
         return self._reads[key].copy()
+
+
+# What the platform answers about a source a caller may read, rather than about the caller.
+_SOURCE_PROBLEMS = (errors.NotFoundError, errors.RequestValidationError, errors.ConflictError)
+
+
+def _placement(source: Mapping[str, Any]) -> str:
+    return (
+        f"{source['volume']} {source['version']} e{int(source['edition']):03} "
+        f"'{source['resource']}'"
+    )
 
 
 @dataclass(frozen=True)

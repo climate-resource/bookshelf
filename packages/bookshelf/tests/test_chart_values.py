@@ -2,6 +2,7 @@
 
 import io
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,7 @@ from bookshelf._charts.values import (
     derive_values,
     drawn,
     drawn_fields,
+    polars_text,
     values_frame,
 )
 
@@ -59,6 +61,21 @@ def _derive(vector: dict[str, Any]) -> pd.DataFrame:
     return derive_values(master, {source["id"]: read for source in master["sources"]}, origins)
 
 
+def _cells(rows: list[list[Any]]) -> list[list[Any]]:
+    """Rows with a NaN spelled out, since a NaN equals nothing, and a null as ``None``."""
+    return [
+        [
+            "NaN"
+            if isinstance(value, float) and math.isnan(value)
+            else None
+            if value is None or value is pd.NA
+            else value
+            for value in row
+        ]
+        for row in rows
+    ]
+
+
 @pytest.mark.parametrize("vector", VECTORS, ids=[vector["name"] for vector in VECTORS])
 def test_local_values_match_the_platforms_publish(vector: dict[str, Any]) -> None:
     if "error" in vector:
@@ -68,11 +85,7 @@ def test_local_values_match_the_platforms_publish(vector: dict[str, Any]) -> Non
         return
     frame = _derive(vector)
     assert list(frame.columns) == vector["columns"]
-    rows = [
-        [None if pd.isna(value) else value for value in row]
-        for row in frame.astype(object).itertuples(index=False)
-    ]
-    assert rows == vector["rows"]
+    assert _cells(frame.astype(object).values.tolist()) == _cells(vector["rows"])
 
 
 def test_a_single_chart_draws_its_axes_series_and_row_matched_fields() -> None:
@@ -164,7 +177,7 @@ def test_values_are_laid_out_axes_first_then_dimensions_then_origin() -> None:
     assert list(frame.columns) == ["year", "value", "region", "scenario", *ORIGIN_COLUMNS]
     assert frame["source_id"].tolist() == ["b", "b", "a"]
     assert frame["year"].tolist() == [2000, 2001, 2000]
-    assert str(frame["value"].dtype) == "Float64"
+    assert str(frame["value"].dtype) == "double[pyarrow]"
 
 
 def test_a_drawn_column_with_a_reserved_name_is_refused() -> None:
@@ -219,4 +232,44 @@ def test_two_columns_holding_one_year_are_refused() -> None:
         pd.DataFrame({"scenario": ["a"], "2000-01-01": [1.0], "2000-07-01": [2.0]})
     )
     with pytest.raises(ChartValuesError, match="both hold year 2000"):
+        read_local(sibling, {"id": "a"}, {})
+
+
+# Taken from polars 1.40.1's ``cast(pl.Utf8)``, which the platform's values entry writes dimensions with.
+POLARS_TEXT = [
+    (0.0, "0.0"),
+    (-0.0, "-0.0"),
+    (0.1, "0.1"),
+    (1e-7, "1e-7"),
+    (-1e-7, "-1e-7"),
+    (1.5e-7, "1.5e-7"),
+    (1e-6, "1e-6"),
+    (1e-5, "0.00001"),
+    (1.2345e-5, "0.000012345"),
+    (5e-5, "0.00005"),
+    (0.00012345, "0.00012345"),
+    (123456789.0, "123456789.0"),
+    (1e15, "1000000000000000.0"),
+    (1e16, "1e+16"),
+    (1.5e16, "1.5e+16"),
+    (1e20, "1e+20"),
+    (12345678901234567890.0, "1.2345678901234567e+19"),
+    (3e-10, "3e-10"),
+    (5e-324, "5e-324"),
+    (float("nan"), "NaN"),
+    (float("inf"), "inf"),
+    (float("-inf"), "-inf"),
+]
+
+
+@pytest.mark.parametrize(("value", "text"), POLARS_TEXT, ids=[text for _, text in POLARS_TEXT])
+def test_a_float_dimension_is_written_as_the_platform_writes_it(value: float, text: str) -> None:
+    assert polars_text(value) == text
+
+
+def test_a_long_file_row_without_a_year_is_refused() -> None:
+    sibling = LocalSource(
+        pd.DataFrame({"scenario": ["a", "b"], "year": [2000, None], "value": [1.0, 2.0]})
+    )
+    with pytest.raises(ChartValuesError, match="has no 'year'"):
         read_local(sibling, {"id": "a"}, {})

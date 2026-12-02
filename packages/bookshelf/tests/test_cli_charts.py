@@ -73,6 +73,15 @@ def test_render_writes_the_values_and_the_image_and_names_its_renderer(
     assert draw.call_args.kwargs == {"renderer": "charts-r1", "width": 1200}
 
 
+def test_render_names_the_volume_given_for_same_book_rows(chart: Path) -> None:
+    code, _, stderr = _render(
+        str(chart), "--no-image", "--data", "warming-data=warming-data.csv", "--volume", "ar6"
+    )
+    assert code == EXIT_OK, stderr
+    values = pd.read_csv("warming.values.csv")
+    assert values["source_volume"].unique().tolist() == ["ar6"]
+
+
 def test_render_without_the_extra_writes_the_values_and_says_how_to_install_it(
     chart: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
