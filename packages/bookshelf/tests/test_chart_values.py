@@ -1,5 +1,6 @@
 """A chart's values, derived locally as the platform derives them at publish."""
 
+import base64
 import io
 import json
 import math
@@ -7,18 +8,21 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
+import pyarrow.parquet as pq
 import pytest
 
-from bookshelf._charts.local import LocalSource, read_local
+from bookshelf._charts.local import LocalSource, arrow_frame, read_local
 from bookshelf._charts.values import (
     ORIGIN_COLUMNS,
     ChartValuesError,
     SourceRows,
+    cells,
     derive_values,
     drawn,
     drawn_fields,
     polars_text,
     values_frame,
+    values_rows,
 )
 
 VECTORS = json.loads((Path(__file__).parent / "chart_values" / "vectors.json").read_text())
@@ -38,7 +42,8 @@ def _sibling(vector: dict[str, Any]) -> LocalSource:
     if "csv" in vector:
         return LocalSource.from_csv(io.BytesIO(vector["csv"].encode()))
     sibling = vector["sibling"]
-    return LocalSource(pd.DataFrame(sibling["columns"]), type=sibling["type"])
+    table = pq.read_table(io.BytesIO(base64.b64decode(sibling["parquet"])))
+    return LocalSource(arrow_frame(table), type=sibling["type"])
 
 
 def _derive(vector: dict[str, Any]) -> pd.DataFrame:
@@ -62,18 +67,16 @@ def _derive(vector: dict[str, Any]) -> pd.DataFrame:
 
 
 def _cells(rows: list[list[Any]]) -> list[list[Any]]:
-    """Rows with a NaN spelled out, since a NaN equals nothing, and a null as ``None``."""
-    return [
-        [
-            "NaN"
-            if isinstance(value, float) and math.isnan(value)
-            else None
-            if value is None or value is pd.NA
-            else value
-            for value in row
-        ]
-        for row in rows
-    ]
+    """Rows with NaN and the infinities spelled as the vectors spell them, and a null as ``None``."""
+
+    def cell(value: Any) -> Any:  # noqa: ANN401
+        if value is None or value is pd.NA:
+            return None
+        if isinstance(value, float) and not math.isfinite(value):
+            return "NaN" if math.isnan(value) else ("inf" if value > 0 else "-inf")
+        return value
+
+    return [[cell(value) for value in row] for row in rows]
 
 
 @pytest.mark.parametrize("vector", VECTORS, ids=[vector["name"] for vector in VECTORS])
@@ -81,11 +84,14 @@ def test_local_values_match_the_platforms_publish(vector: dict[str, Any]) -> Non
     if "error" in vector:
         with pytest.raises(ChartValuesError) as raised:
             _derive(vector)
-        assert str(raised.value) == vector["error"]
+        # The platform appends polars' own detail to a cast failure, which pandas words differently.
+        expected = vector["error"].split(" cannot store: ")[0]
+        assert str(raised.value).split(" cannot store: ")[0] == expected
         return
     frame = _derive(vector)
     assert list(frame.columns) == vector["columns"]
-    assert _cells(frame.astype(object).values.tolist()) == _cells(vector["rows"])
+    rows = [list(row) for row in zip(*(cells(frame[name]) for name in frame.columns))]
+    assert _cells(rows) == _cells(vector["rows"])
 
 
 def test_a_single_chart_draws_its_axes_series_and_row_matched_fields() -> None:
@@ -273,3 +279,13 @@ def test_a_long_file_row_without_a_year_is_refused() -> None:
     )
     with pytest.raises(ChartValuesError, match="has no 'year'"):
         read_local(sibling, {"id": "a"}, {})
+
+
+def test_the_renderer_receives_non_finite_values_as_null() -> None:
+    frame = pd.DataFrame(
+        {
+            "year": [2000, 2001, 2002, 2003],
+            "value": [float("inf"), float("-inf"), float("nan"), 1.5],
+        }
+    )
+    assert [row["value"] for row in values_rows(frame)] == [None, None, None, 1.5]

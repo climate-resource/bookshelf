@@ -5,6 +5,7 @@ A same-Book source is not on the platform before its Book is published, so it is
 """
 
 import io
+from collections import OrderedDict
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from functools import partial
@@ -22,6 +23,8 @@ from bookshelf._core import errors
 if TYPE_CHECKING:
     from bookshelf._facade import Bookshelf
 
+# Reads a preview session keeps, so a redraw repeats none while its memory stays bounded.
+READ_CACHE_BYTES = 256 * 1024 * 1024
 # A same-Book source has no edition before it is published, so a local render names its Book this.
 DRAFT_BOOK = "draft"
 
@@ -64,8 +67,9 @@ class PinnedReads:
     """Reads pinned sources through the platform, remembering each read so a redraw repeats none."""
 
     shelf: "Bookshelf"
-    _reads: dict[tuple[str, tuple[tuple[str, str], ...]], pd.DataFrame] = field(
-        default_factory=dict
+    max_bytes: int = READ_CACHE_BYTES
+    _reads: OrderedDict[tuple[str, tuple[tuple[str, str], ...]], pd.DataFrame] = field(
+        default_factory=OrderedDict
     )
     _placements: dict[tuple[str, str, int, str], str] = field(default_factory=dict)
 
@@ -91,16 +95,28 @@ class PinnedReads:
             if params is None:
                 return arrow_frame(pa.table({LONG_X: pa.array([], pa.int64())}))
             key = (tracking_id, tuple(sorted(params.items())))
-            if key not in self._reads:
-                payload = self.shelf._client.query_resource_data(
-                    tracking_id, format="parquet", filters=params
-                )
-                content = getattr(payload, "content", b"")
-                self._reads[key] = arrow_frame(pq.read_table(io.BytesIO(content)))
+            if key in self._reads:
+                self._reads.move_to_end(key)
+                return self._reads[key].copy()
+            payload = self.shelf._client.query_resource_data(
+                tracking_id, format="parquet", filters=params
+            )
+            content = getattr(payload, "content", b"")
+            frame = arrow_frame(pq.read_table(io.BytesIO(content)))
         except _SOURCE_PROBLEMS as exc:
             # The platform's answer about one source, so it is reported against that source.
             raise ChartValuesError(f"{_placement(source)}: {exc}") from exc
-        return self._reads[key].copy()
+        self._remember(key, frame)
+        return frame.copy()
+
+    def _remember(self, key: tuple[str, tuple[tuple[str, str], ...]], frame: pd.DataFrame) -> None:
+        """Keep a read, dropping the least recently used ones past :attr:`max_bytes`."""
+        self._reads[key] = frame
+        while len(self._reads) > 1 and self._held() > self.max_bytes:
+            self._reads.popitem(last=False)
+
+    def _held(self) -> int:
+        return sum(int(frame.memory_usage(deep=True).sum()) for frame in self._reads.values())
 
 
 # What the platform answers about a source a caller may read, rather than about the caller.

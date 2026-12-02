@@ -24,10 +24,14 @@ def _refuse_constant(name: str) -> None:
     raise ChartBundleError(f"{name} is not JSON")
 
 
-def parse_chart(data: bytes) -> dict[str, Any]:
-    """Parse and check a chart bundle's bytes."""
+def _check_size(data: bytes) -> None:
     if len(data) > MAX_CHART_BYTES:
         raise ChartBundleError(f"a chart bundle must be at most {MAX_CHART_BYTES} bytes")
+
+
+def parse_chart(data: bytes) -> dict[str, Any]:
+    """Parse and check a chart bundle's bytes."""
+    _check_size(data)
     try:
         master = json.loads(data, parse_constant=_refuse_constant)
     except ValueError as exc:
@@ -52,9 +56,11 @@ def chart_bytes(obj: object) -> bytes:
     if isinstance(obj, Mapping):
         check_chart(obj)
         try:
-            return json.dumps(obj, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
-        except ValueError as exc:
+            data = json.dumps(obj, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+        except (TypeError, ValueError) as exc:
             raise ChartBundleError(f"a chart bundle must be JSON: {exc}") from exc
+        _check_size(data)
+        return data
     raise TypeError(
         f"Cannot serialise {obj.__class__.__name__!r} for resource type 'chart', "
         "pass the chart bundle as a dict, or JSON bytes or a Path to a JSON file."
@@ -80,6 +86,8 @@ def check_chart(master: object) -> None:
     for source in sources:
         if not isinstance(source, Mapping) or not {"id", "resource"} <= set(source):
             raise ChartBundleError("each chart source needs an 'id' and a 'resource'")
+        if not isinstance(source["id"], str) or not isinstance(source["resource"], str):
+            raise ChartBundleError("a chart source's 'id' and 'resource' are strings")
         if source["id"] in ids:
             raise ChartBundleError(f"source id '{source['id']}' is repeated")
         ids.add(source["id"])

@@ -133,6 +133,20 @@ def test_numeric_filter_values_are_written_as_the_platform_reads_them() -> None:
     assert params["tier.in"] == "1,2,true"
 
 
+def test_the_read_cache_drops_the_least_recent_reads_past_its_bound(
+    platform: tuple[Bookshelf, list[httpx.Request]],
+) -> None:
+    shelf, reads = platform
+    pinned = PinnedReads(shelf, max_bytes=1)
+    first = {**PINNED, "years": {"min": 2000}}
+    second = {**PINNED, "years": {"min": 2001}}
+    pinned.read(first, {})
+    pinned.read(second, {})
+    pinned.read(second, {})
+    pinned.read(first, {})
+    assert len(reads) == 3
+
+
 def test_a_redraw_repeats_no_read(platform: tuple[Bookshelf, list[httpx.Request]]) -> None:
     shelf, reads = platform
     pinned = PinnedReads(shelf)

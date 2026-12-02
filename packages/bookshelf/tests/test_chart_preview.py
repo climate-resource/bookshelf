@@ -129,3 +129,37 @@ def test_without_watch_the_first_drawing_stays(chart_file: Path) -> None:
         first = client.get("payload").json()
         _write(chart_file, {**CHART, "version": 1, "sources": []}, stamp=4_000_000_000)
         assert client.get("payload").json() == first
+
+
+def test_a_failed_source_is_tried_again_without_an_edit(
+    chart_file: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from bookshelf._charts import preview
+
+    monkeypatch.setattr(preview, "RETRY_SECONDS", 0.0)
+    outcomes = [RuntimeError("the platform is down"), None]
+
+    def values(master: Any) -> pd.DataFrame:
+        failure = outcomes.pop(0)
+        if failure is not None:
+            raise failure
+        return SOURCES.values(master)
+
+    payload = ChartPayload(chart_file, values)
+    assert "the platform is down" in json.loads(payload.current()[1])["error"]
+    assert json.loads(payload.current()[1])["renderer"] == "charts-r1"
+    assert outcomes == []
+
+
+def test_a_payload_that_cannot_be_encoded_is_an_error_payload(chart_file: Path) -> None:
+    def values(master: Any) -> pd.DataFrame:
+        return pd.DataFrame({"year": [2000], "value": [1.0], "at": [object()]})
+
+    body = json.loads(ChartPayload(chart_file, values).current()[1])
+    assert body["error"].startswith("warming.json: ")
+
+
+def test_the_page_clears_a_server_outage_once_the_server_answers(watched: httpx.Client) -> None:
+    page = watched.get("").text
+    assert "stopped = true" in page
+    assert "} else if (stopped) {" in page

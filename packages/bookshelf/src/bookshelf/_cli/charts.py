@@ -109,8 +109,10 @@ class _Sources:
         self._stack.close()
 
     def for_chart(self, master: Mapping[str, Any]) -> ChartSources:
-        siblings, volume = _recorded(self._bundle_dir, same_book_resources(master))
-        siblings.update(_data_files(self._data))
+        given = _data_files(self._data)
+        # A file given with --data stands in for the recorded one, which is then never read.
+        siblings, volume = _recorded(self._bundle_dir, same_book_resources(master) - set(given))
+        siblings.update(given)
         if self._pinned is None and any("volume" in source for source in master["sources"]):
             self._pinned = PinnedReads(self._stack.enter_context(Bookshelf(base_url())))
         return ChartSources(siblings, pinned=self._pinned, volume=self._volume or volume)

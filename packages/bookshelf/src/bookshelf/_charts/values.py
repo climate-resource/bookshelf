@@ -5,11 +5,11 @@ so a local render writes the values a publish would.
 The vectors in ``tests/chart_values`` were taken from the platform's publish and hold the two together.
 """
 
+import datetime
 import io
 import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from functools import partial
 from typing import Any
 
 import pandas as pd
@@ -161,7 +161,7 @@ def values_frame(parts: Sequence[SourceRows], *, x: str, y: str) -> pd.DataFrame
                 f"Source '{part.origin['source_id']}' holds a '{x}' or '{y}' value "
                 f"the values entry cannot store: {err}"
             ) from err
-        columns = [conformed[key].tolist() for key in [*dimensions, x]]
+        columns = [cells(conformed[key]) for key in [*dimensions, x]]
         order = sorted(
             range(len(conformed)),
             key=lambda row: tuple(_sort_key(column[row]) for column in columns),
@@ -199,16 +199,34 @@ def _conform(frame: pd.DataFrame, *, x: str, y: str, dimensions: Sequence[str]) 
     return pd.DataFrame({name: column.reset_index(drop=True) for name, column in columns.items()})
 
 
+def cells(column: "pd.Series[Any]") -> list[Any]:
+    """A column's values as Python scalars, read from Arrow where the column holds it.
+
+    Reading the Arrow array keeps an integer an integer beside a null, and a NaN apart from a null.
+    """
+    if isinstance(column.dtype, pd.ArrowDtype):
+        values: list[Any] = column.array.__arrow_array__().to_pylist()  # type: ignore[attr-defined]
+        return values
+    return [None if is_null(value) else value for value in column.astype(object).tolist()]
+
+
 def _numbers(column: "pd.Series[Any]", arrow_type: pa.DataType) -> "pd.Series[Any]":
-    values = column.astype(object).tolist()
-    if pd.api.types.is_bool_dtype(column) or not (
-        pd.api.types.is_numeric_dtype(column) or all(is_null(value) for value in values)
-    ):
-        bad = next(value for value in values if not is_null(value))
-        raise ValueError(f"{bad!r} is not a number")
-    if pa.types.is_integer(arrow_type):
-        values = [value if is_null(value) else int(value) for value in values]
-    return arrow_series(values, arrow_type)
+    """A column cast to a number as the platform's strict cast does: text that reads as one is accepted."""
+    whole = pa.types.is_integer(arrow_type)
+    numbers: list[int | float | None] = []
+    for value in cells(column):
+        if value is None:
+            numbers.append(None)
+        elif isinstance(value, bool | int | float):
+            numbers.append(int(value) if whole else float(value))
+        elif isinstance(value, str):
+            try:
+                numbers.append(int(value) if whole else float(value))
+            except ValueError:
+                raise ValueError(f"{value!r} is not a number") from None
+        else:
+            raise ValueError(f"{value!r} is not a number")
+    return arrow_series(numbers, arrow_type)
 
 
 def polars_text(value: float) -> str:
@@ -231,37 +249,76 @@ def polars_text(value: float) -> str:
     return f"{mantissa}e{'+' if power > 0 else '-'}{abs(power)}"
 
 
+# The fractional digits polars writes for a datetime of each Arrow unit.
+_FRACTION_DIGITS = {"s": 3, "ms": 3, "us": 6, "ns": 9}
+
+
+def _temporal_text(value: Any, arrow_type: pa.DataType | None) -> str | None:  # noqa: ANN401
+    """A date, time or datetime as polars casts it to text, or None for any other value."""
+    if isinstance(value, datetime.datetime) or (
+        arrow_type is not None and pa.types.is_timestamp(arrow_type)
+    ):
+        unit = arrow_type.unit if arrow_type is not None else "us"
+        nanoseconds = getattr(value, "nanosecond", 0)
+        fraction = f"{value.microsecond:06d}{nanoseconds:03d}"[: _FRACTION_DIGITS[unit]]
+        written = f"{value:%Y-%m-%d %H:%M:%S}.{fraction}"
+        offset = value.utcoffset()
+        if offset is not None:
+            minutes = int(offset.total_seconds()) // 60
+            sign = "-" if minutes < 0 else "+"
+            written += f"{sign}{abs(minutes) // 60:02d}:{abs(minutes) % 60:02d}"
+        return written
+    if isinstance(value, datetime.date):
+        return value.isoformat()
+    if isinstance(value, datetime.time):
+        return f"{value:%H:%M:%S}"
+    return None
+
+
+def _cell_text(value: Any, arrow_type: pa.DataType | None, float_text: Any) -> str:  # noqa: ANN401
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, float):
+        return str(float_text(value))
+    temporal = _temporal_text(value, arrow_type)
+    return str(value) if temporal is None else temporal
+
+
+def _arrow_type(column: "pd.Series[Any]") -> pa.DataType | None:
+    return column.dtype.pyarrow_dtype if isinstance(column.dtype, pd.ArrowDtype) else None
+
+
 def _text(column: "pd.Series[Any]") -> "pd.Series[Any]":
     """A dimension as the platform's cast to text writes it."""
-    if pd.api.types.is_bool_dtype(column):
-        convert: Any = lambda value: "true" if value else "false"  # noqa: E731
-    elif pd.api.types.is_float_dtype(column):
-        convert = polars_text
-    else:
-        convert = str
-    values = column.astype(object).tolist()
-    return arrow_series(
-        [None if is_null(value) else convert(value) for value in values], pa.string()
-    )
+    arrow_type = _arrow_type(column)
+    texts = [
+        None if value is None else _cell_text(value, arrow_type, polars_text)
+        for value in cells(column)
+    ]
+    return arrow_series(texts, pa.string())
 
 
 def _js_number(value: float) -> str:
-    """A number as JavaScript's ``String`` writes it, for whole and ordinary floats alike."""
+    """A number as the platform writes it for a select's comparison.
+
+    It is Python's ``repr`` for a fraction, which is not always JavaScript's ``String``,
+    but the values follow the platform's publish rather than the charts package.
+    """
     if value.is_integer() and abs(value) < 1e21:
         return str(int(value))
     return repr(value)
 
 
-def as_text(column: "pd.Series[Any]") -> "pd.Series[Any]":
-    """A column's values as JavaScript's ``String`` writes them, which is how the charts package compares.
+def as_text(column: "pd.Series[Any]") -> list[str | None]:
+    """A column's values as the platform writes them to compare with a select's options.
 
     A null stays null, so it never matches an option.
     """
-    if pd.api.types.is_bool_dtype(column):
-        return column.map(lambda value: pd.NA if is_null(value) else ("true" if value else "false"))
-    if pd.api.types.is_float_dtype(column):
-        return column.map(lambda value: pd.NA if is_null(value) else _js_number(float(value)))
-    return column.map(lambda value: pd.NA if is_null(value) else str(value))
+    arrow_type = _arrow_type(column)
+    return [
+        None if value is None else _cell_text(value, arrow_type, _js_number)
+        for value in cells(column)
+    ]
 
 
 def drawn(
@@ -272,40 +329,49 @@ def drawn(
         dimension = select["dimension"]
         if dimension in frame.columns:
             options = {option["value"] for option in select["options"]}
-            keep = as_text(frame[dimension]).map(options.__contains__).astype(bool)
-            frame = frame[keep.to_numpy()]
+            keep = [text in options for text in as_text(frame[dimension])]
+            frame = frame[keep]
     return frame[sorted(fields & set(frame.columns))].reset_index(drop=True)
 
 
 def _is_series(
     frame: pd.DataFrame, dimensions: Sequence[str], key: Mapping[str, Any]
-) -> "pd.Series[bool]":
+) -> list[bool]:
     """Rows whose whole series identity is *key*, as the saved chart identifies a series.
 
     The identity holds every text or numeric dimension a row has a value in, with its type,
     so a null or a boolean is no part of it.
     """
-    nothing = pd.Series(False, index=frame.index)
+    nothing = [False] * len(frame)
     identity = [column for column in dimensions if not pd.api.types.is_bool_dtype(frame[column])]
     if not set(key) <= set(identity):
         return nothing
-    matches = pd.Series(True, index=frame.index)
+    matches = [True] * len(frame)
     for column in identity:
-        values = frame[column]
+        values = cells(frame[column])
         if column not in key:
-            matches &= values.isna().to_numpy()
+            matches = [match and value is None for match, value in zip(matches, values)]
             continue
-        value = key[column]
+        wanted = key[column]
         # A string only names a text value, and a number only a numeric one.
-        numeric = pd.api.types.is_numeric_dtype(values) and not pd.api.types.is_bool_dtype(values)
-        if numeric != (isinstance(value, int | float) and not isinstance(value, bool)):
+        numeric = pd.api.types.is_numeric_dtype(frame[column]) and not pd.api.types.is_bool_dtype(
+            frame[column]
+        )
+        if numeric != (isinstance(wanted, int | float) and not isinstance(wanted, bool)):
             return nothing
-        matches &= values.map(partial(_equals, wanted=value))
-    return matches.astype(bool)
+        matches = [
+            match and value is not None and value == wanted for match, value in zip(matches, values)
+        ]
+    return matches
 
 
-def _equals(cell: object, wanted: object) -> bool:
-    return not is_null(cell) and cell == wanted
+def _key(value: object) -> object:
+    """A cell as a union key, with a null and a NaN kept apart as the platform's ``unique`` keeps them."""
+    if value is None:
+        return ("null",)
+    if isinstance(value, float) and math.isnan(value):
+        return ("nan",)
+    return value
 
 
 def read_source_rows(
@@ -332,14 +398,17 @@ def read_source_rows(
     if len(frames) > 1:
         # A row two filter sets both match is kept once, as is each series' year.
         frame = pd.concat(frames, ignore_index=True)
-        keys = (
-            frame[[*dimensions, LONG_X]]
-            .astype(object)
-            .map(lambda value: None if is_null(value) else value)
-        )
-        frame = frame[~keys.duplicated(keep="first").to_numpy()].reset_index(drop=True)
+        keyed = [cells(frame[name]) for name in [*dimensions, LONG_X]]
+        seen: set[tuple[object, ...]] = set()
+        first = []
+        for row in zip(*keyed):
+            key = tuple(_key(value) for value in row)
+            first.append(key not in seen)
+            seen.add(key)
+        frame = frame[first].reset_index(drop=True)
     for excluded in source.get("exclude") or []:
-        frame = frame[~_is_series(frame, dimensions, excluded).to_numpy()].reset_index(drop=True)
+        excluded_rows = _is_series(frame, dimensions, excluded)
+        frame = frame[[not row for row in excluded_rows]].reset_index(drop=True)
     return frame, read_count
 
 
@@ -381,10 +450,20 @@ def values_parquet(frame: pd.DataFrame) -> bytes:
 
 
 def values_rows(frame: pd.DataFrame) -> list[dict[str, Any]]:
-    """The values as the JSON rows a renderer draws from, with nulls as ``None``."""
+    """The values as the JSON rows a renderer draws from.
+
+    A null, a NaN and an infinity are all ``None``, since JSON has no spelling for the last two
+    and a chart draws none of them.
+    """
+    columns = {str(name): cells(frame[name]) for name in frame.columns}
     return [
-        {str(name): None if is_missing(value) else value for name, value in row.items()}
-        for row in frame.astype(object).to_dict(orient="records")
+        {
+            name: None
+            if value is None or (isinstance(value, float) and not math.isfinite(value))
+            else value
+            for name, value in zip(columns, row)
+        }
+        for row in zip(*columns.values())
     ]
 
 

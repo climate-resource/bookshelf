@@ -22,6 +22,7 @@ from bookshelf._charts.values import (
     LONG_Y,
     ChartValuesError,
     arrow_series,
+    cells,
     is_missing,
     is_null,
 )
@@ -74,7 +75,10 @@ class LocalSource:
 def _arrow_typed(frame: pd.DataFrame) -> pd.DataFrame:
     if all(isinstance(dtype, pd.ArrowDtype) for dtype in frame.dtypes):
         return frame
-    return arrow_frame(pa.Table.from_pandas(frame, preserve_index=False))
+    try:
+        return arrow_frame(pa.Table.from_pandas(frame, preserve_index=False))
+    except (pa.ArrowException, TypeError, ValueError) as exc:
+        raise ChartValuesError(f"This resource's columns cannot be read: {exc}") from exc
 
 
 def _year_columns(frame: pd.DataFrame) -> dict[int, str]:
@@ -127,21 +131,18 @@ def read_local(
     if top_n is not None:
         wide = _top(wide, [years[label] for label in kept], top_n)
     dimensions = [column for column in wide.columns if column not in set(years.values())]
-    records = wide.astype(object).to_dict(orient="records")
+    repeat = len(kept)
     columns: dict[str, Any] = {
-        name: _arrow_series([row[name] for row in records for _ in kept], wide[name].dtype)
+        name: _arrow_series(
+            [value for value in cells(wide[name]) for _ in range(repeat)], wide[name].dtype
+        )
         for name in dimensions
     }
-    columns[LONG_X] = _arrow_series([label for _ in records for label in kept], pa.int64())
-    values = [row[years[label]] for row in records for label in kept]
-    numeric = all(
-        pd.api.types.is_numeric_dtype(wide[years[label]])
-        and not pd.api.types.is_bool_dtype(wide[years[label]])
-        for label in kept
-    )
-    # A value that is no number is left as read, so the values layout names the source it came from.
-    columns[LONG_Y] = (
-        _arrow_series(values, pa.float64()) if numeric else pd.Series(values, dtype=object)
+    columns[LONG_X] = _arrow_series([label for _ in range(len(wide)) for label in kept], pa.int64())
+    by_year = [cells(wide[years[label]]) for label in kept]
+    # Values stay as read, and the values layout casts them as the platform's strict cast does.
+    columns[LONG_Y] = pd.Series(
+        [column[row] for row in range(len(wide)) for column in by_year], dtype=object
     )
     return pd.DataFrame(columns, columns=[*dimensions, LONG_X, LONG_Y])
 
@@ -223,7 +224,11 @@ def _top(wide: pd.DataFrame, columns: list[str], top_n: int) -> pd.DataFrame:
         values = [number for column in columns if (number := _rankable(row[column])) is not None]
         return values[-1] if values else None
 
-    scores = [latest(row) for row in wide.astype(object).to_dict(orient="records")]
+    by_column = {column: cells(wide[column]) for column in columns}
+    scores = [
+        latest({column: values[row] for column, values in by_column.items()})
+        for row in range(len(wide))
+    ]
     order = sorted(
         range(len(scores)),
         key=lambda index: (scores[index] is None, -(scores[index] or 0.0), index),

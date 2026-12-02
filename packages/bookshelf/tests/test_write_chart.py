@@ -109,3 +109,22 @@ def test_a_live_chart_registers_with_its_data_as_an_input() -> None:
     assert [call.kwargs["name"] for call in registered] == ["warming-data", "warming"]
     assert [call.kwargs["type"] for call in registered] == ["timeseries", "chart"]
     assert registered[1].kwargs["used"] == ["raw", values]
+
+
+def test_a_chart_too_large_to_register_records_nothing(tmp_path: Path) -> None:
+    bundle = Bundle(tmp_path / "bundle")
+    book = _book(bundle, tmp_path / "cache")
+    chart = {**CHART, "description": "x" * (2 * 1024 * 1024)}
+
+    with pytest.raises(ChartBundleError, match="at most 2097152 bytes"):
+        book.write_chart("warming", chart)
+
+    assert bundle.manifest.resources == []
+
+
+@pytest.mark.parametrize("source_id", [["a"], {"a": 1}, 3])
+def test_a_source_id_that_is_not_text_is_a_bundle_error(tmp_path: Path, source_id: object) -> None:
+    book = _book(Bundle(tmp_path / "bundle"), tmp_path / "cache")
+    chart = {**CHART, "sources": [{"id": source_id, "resource": "warming-data"}]}
+    with pytest.raises(ChartBundleError, match="are strings"):
+        book.write_chart("warming", chart)

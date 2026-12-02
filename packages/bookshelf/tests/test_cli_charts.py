@@ -140,6 +140,25 @@ def test_render_reads_a_recorded_compressed_csv_source(chart: Path) -> None:
     assert len(pd.read_csv("warming.values.csv")) == 4
 
 
+def test_render_reads_a_given_file_in_place_of_an_unreadable_recorded_one(chart: Path) -> None:
+    sink = RecordingSink(
+        Bundle(Path("bundle")),
+        Mock(spec=BookshelfClient),
+        ContentCache(Path("cache")),
+        code_ref="https://example.invalid/test@0",
+    )
+    book = sink.draft_book("my-dataset", version="v1.0.0", license="MIT")
+    book.write_chart("warming", CHART, data=pd.read_csv("warming-data.csv"))
+    sink.bundle.write()
+    for recorded in Path("bundle/resources").glob("*.parquet"):
+        recorded.write_bytes(b"not parquet")
+
+    code, _, stderr = _render(str(chart), "--no-image", "--data", "warming-data=warming-data.csv")
+
+    assert code == EXIT_OK, stderr
+    assert pd.read_csv("warming.values.csv")["source_volume"].unique().tolist() == ["my-dataset"]
+
+
 def test_render_names_the_missing_same_book_file(chart: Path) -> None:
     code, _, stderr = _render(str(chart), "--no-image")
     assert code == EXIT_INVALID_BUNDLE

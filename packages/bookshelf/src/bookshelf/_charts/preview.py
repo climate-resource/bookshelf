@@ -11,6 +11,7 @@ import hashlib
 import json
 import secrets
 import threading
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from http import HTTPStatus
@@ -23,6 +24,9 @@ from bookshelf._charts.renderer import bundle, choose_renderer, registry
 from bookshelf._charts.values import values_rows
 
 POLL_MS = 500
+# A failed build is tried again this often, this many times, before it waits for an edit.
+RETRY_SECONDS = 5.0
+RETRIES = 12
 
 _SCRIPT = """
 <script>
@@ -34,6 +38,7 @@ _SCRIPT = """
   const show = (text) => { status.textContent = text; status.style.display = text ? "block" : "none"; };
   let etag = null;
   let latest = null;
+  let stopped = false;
   async function draw() {
     if (!latest) return;
     if (latest.error) { show(latest.error); return; }
@@ -49,9 +54,16 @@ _SCRIPT = """
       if (response.status === 200) {
         etag = response.headers.get("ETag");
         latest = await response.json();
+        stopped = false;
+        await draw();
+      } else if (stopped) {
+        // The server answers again, so the drawing's own message replaces the outage.
+        stopped = false;
+        show("");
         await draw();
       }
     } catch (error) {
+      stopped = true;
       show("The preview server stopped: " + error);
     }
     setTimeout(poll, POLL_MS);
@@ -89,6 +101,8 @@ class ChartPayload:
     _stamp: tuple[int, int] | None = None
     _body: bytes = b""
     renderer: str | None = None
+    _failed_at: float | None = None
+    _retries: int = 0
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
     def current(self) -> tuple[str, bytes]:
@@ -99,20 +113,37 @@ class ChartPayload:
                 stamp = (stat.st_mtime_ns, stat.st_size)
             except OSError:
                 stamp = (0, 0)
-            if self._stamp is None or (self.watch and stamp != self._stamp):
+            changed = self._stamp is None or (self.watch and stamp != self._stamp)
+            if changed:
+                self._retries = 0
+            if changed or self._retry_due():
+                self._body = self._build()
                 self._stamp = stamp
-                self._body = json.dumps(self._build()).encode()
             return f'"{hashlib.sha256(self._body).hexdigest()}"', self._body
 
-    def _build(self) -> dict[str, Any]:
+    def _retry_due(self) -> bool:
+        """Whether a failed build is due another try, since a source may have recovered."""
+        if not self.watch or self._failed_at is None or self._retries >= RETRIES:
+            return False
+        if time.monotonic() - self._failed_at < RETRY_SECONDS:
+            return False
+        self._retries += 1
+        return True
+
+    def _build(self) -> bytes:
         try:
             master = load_chart(self.path)
             renderer = choose_renderer(master)
             rows = values_rows(self.values(master))
+            body = json.dumps(
+                {"resource": master, "rows": rows, "renderer": renderer}, allow_nan=False
+            ).encode()
         except Exception as exc:
-            return {"error": f"{self.path.name}: {exc}"}
+            self._failed_at = time.monotonic()
+            return json.dumps({"error": f"{self.path.name}: {exc}"}).encode()
+        self._failed_at = None
         self.renderer = renderer
-        return {"resource": master, "rows": rows, "renderer": renderer}
+        return body
 
 
 def newest_renderer() -> str:
