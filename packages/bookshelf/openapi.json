@@ -15191,7 +15191,8 @@
           "document",
           "binary",
           "figure",
-          "gridded"
+          "gridded",
+          "chart"
         ],
         "title": "ResourceType",
         "description": "Type of resource data."

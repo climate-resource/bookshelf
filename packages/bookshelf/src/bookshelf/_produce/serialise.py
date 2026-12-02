@@ -13,6 +13,8 @@ Three shapes are produced from the resource ``type``:
   writer options (see :func:`_dataframe_to_parquet`).
 - ``figure`` -> **png**.
   A matplotlib figure is saved as a png master (see :func:`_figure_to_png`).
+- ``chart`` -> **json**.
+  A chart bundle given as a mapping is written as canonical JSON (see :func:`~bookshelf._charts.bundle.chart_bytes`).
 - ``document`` / ``binary`` / ``geospatial`` -> **raw bytes**,
   stored exactly as given (a ``.ipynb`` / ``.html`` / arbitrary blob).
 
@@ -39,6 +41,7 @@ import math
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
 
+from bookshelf._charts.bundle import chart_bytes
 from bookshelf._core.hashing import sha256_hex
 from bookshelf._generated import models
 
@@ -50,6 +53,7 @@ _PARQUET_TYPES = frozenset({"timeseries", "tabular"})
 
 _PARQUET_CONTENT_TYPE = "application/vnd.apache.parquet"
 _PNG_CONTENT_TYPE = "image/png"
+_JSON_CONTENT_TYPE = "application/json"
 SVG_CONTENT_TYPE = "image/svg+xml"
 _OPAQUE_CONTENT_TYPE = "application/octet-stream"
 
@@ -99,6 +103,8 @@ def _materialise(obj: Any, *, type: str) -> tuple[bytes, str, str | None]:
     """Return ``(bytes, content_type, format)`` for ``obj`` under resource ``type``."""
     if type == models.ResourceType.figure:
         return _figure_png(obj), content_type_for(type), "png"
+    if type == models.ResourceType.chart:
+        return chart_bytes(obj), content_type_for(type), "json"
     if isinstance(obj, bytes):
         # Already serialised:
         # store verbatim regardless of type.
@@ -140,6 +146,8 @@ def content_type_for(type: str) -> str:
     """Content type for already-serialised bytes of resource ``type``."""
     if type == models.ResourceType.figure:
         return _PNG_CONTENT_TYPE
+    if type == models.ResourceType.chart:
+        return _JSON_CONTENT_TYPE
     return _PARQUET_CONTENT_TYPE if type in _PARQUET_TYPES else _OPAQUE_CONTENT_TYPE
 
 

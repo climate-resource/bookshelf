@@ -47,6 +47,12 @@ test-sdk:  ## run the tests for the SDK package
 		pytest packages/bookshelf \
 		-r a -v
 
+.PHONY: test-chromium
+test-chromium:  ## draw charts in a real Chromium, which the default suite leaves out
+	uv run --package bookshelf --locked --all-extras --group test python -m playwright install chromium
+	uv run --package bookshelf --locked --all-extras --group test \
+		pytest packages/bookshelf -m chromium -r a -v
+
 .PHONY: test-golden-update
 test-golden-update:  ## rewrite the bundle goldens after an intended format change
 	UPDATE_BUNDLE_GOLDENS=1 uv run --package bookshelf --locked --all-extras --group test --python 3.13 \
