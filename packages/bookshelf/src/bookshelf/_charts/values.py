@@ -286,7 +286,9 @@ def read_source_rows(
             )
         frames.append(frame)
     frame = frames[0]
-    dimensions = [column for column in frame.columns if column not in (LONG_X, LONG_Y)]
+    # Taken across every read, since one that matched no years may carry no dimension columns.
+    columns = dict.fromkeys(column for read in frames for column in read.columns)
+    dimensions = [column for column in columns if column not in (LONG_X, LONG_Y)]
     if len(frames) > 1:
         # A row two filter sets both match is kept once, as is each series' year.
         frame = pd.concat(frames, ignore_index=True)

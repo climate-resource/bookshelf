@@ -1,5 +1,6 @@
 """``bookshelf charts render``: the values a publish would write, and a PNG when the extra is installed."""
 
+import gzip
 import json
 from pathlib import Path
 from unittest.mock import Mock
@@ -109,6 +110,25 @@ def test_render_reads_a_same_book_source_from_the_recorded_bundle(
         ["my-dataset", "draft"]
     ]
     assert len(values) == 4
+
+
+def test_render_reads_a_recorded_compressed_csv_source(chart: Path) -> None:
+    compressed = Path("warming-data.csv.gz")
+    compressed.write_bytes(gzip.compress(WIDE.encode()))
+    sink = RecordingSink(
+        Bundle(Path("bundle")),
+        Mock(spec=BookshelfClient),
+        ContentCache(Path("cache")),
+        code_ref="https://example.invalid/test@0",
+    )
+    book = sink.draft_book("my-dataset", version="v1.0.0", license="MIT")
+    book.write_chart("warming", CHART, data=compressed)
+    sink.bundle.write()
+
+    code, _, stderr = _render(str(chart), "--no-image")
+
+    assert code == EXIT_OK, stderr
+    assert len(pd.read_csv("warming.values.csv")) == 4
 
 
 def test_render_names_the_missing_same_book_file(chart: Path) -> None:

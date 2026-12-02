@@ -76,11 +76,15 @@ def _recorded(bundle_dir: Path | None, names: set[str]) -> tuple[dict[str, Local
     for record in bundle.manifest.resources:
         if record.name in names and record.kind == "managed":
             path = bundle.resource_path(record)
-            siblings[record.name] = (
-                LocalSource.from_csv(path, type=record.type)
-                if record.format in {"csv", "csv.gz"}
-                else LocalSource.from_path(path, type=record.type)
-            )
+            # A recorded file is named by its type, so its declared format says how to read it.
+            if record.format == "csv.gz":
+                siblings[record.name] = LocalSource.from_csv(
+                    path, type=record.type, compression="gzip"
+                )
+            elif record.format == "csv":
+                siblings[record.name] = LocalSource.from_csv(path, type=record.type)
+            else:
+                siblings[record.name] = LocalSource.from_path(path, type=record.type)
     book = bundle.manifest.book
     return siblings, book.volume if book is not None else ""
 

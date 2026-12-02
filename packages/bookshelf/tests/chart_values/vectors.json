@@ -2095,6 +2095,281 @@
   ]
  },
  {
+  "name": "integer-filter-coerces-to-the-column",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "scenario",
+     "tier"
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data",
+     "filters": [
+      {
+       "tier": [
+        "01"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "csv": "tier,scenario,2000,2001\n1,ssp1,1.0,2.0\n2,ssp2,3.0,4.0\n",
+  "columns": [
+   "year",
+   "value",
+   "scenario",
+   "tier",
+   "source_volume",
+   "source_book",
+   "source_resource",
+   "source_id",
+   "source_panel"
+  ],
+  "dtypes": [
+   "Int64",
+   "Float64",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String"
+  ],
+  "rows": [
+   [
+    2000,
+    1.0,
+    "ssp1",
+    "1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    2.0,
+    "ssp1",
+    "1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "float-filter-coerces-to-the-column",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "scenario",
+     "w"
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data",
+     "filters": [
+      {
+       "w": [
+        "2"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "csv": "w,scenario,2000,2001\n1.5,ssp1,1.0,2.0\n2.0,ssp2,3.0,4.0\n",
+  "columns": [
+   "year",
+   "value",
+   "scenario",
+   "w",
+   "source_volume",
+   "source_book",
+   "source_resource",
+   "source_id",
+   "source_panel"
+  ],
+  "dtypes": [
+   "Int64",
+   "Float64",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String"
+  ],
+  "rows": [
+   [
+    2000,
+    3.0,
+    "ssp2",
+    "2.0",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    4.0,
+    "ssp2",
+    "2.0",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "a-filter-set-with-no-listed-year-keeps-series-apart",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "scenario"
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data",
+     "filters": [
+      {
+       "year": [
+        "1990"
+       ]
+      },
+      {
+       "region": [
+        "World",
+        "EU"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "csv": "region,scenario,secret,2000,2001\nWorld,ssp1,s,1.0,2.0\nEU,ssp1,s,3.0,4.0\n",
+  "columns": [
+   "year",
+   "value",
+   "scenario",
+   "source_volume",
+   "source_book",
+   "source_resource",
+   "source_id",
+   "source_panel"
+  ],
+  "dtypes": [
+   "Int64",
+   "Float64",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String"
+  ],
+  "rows": [
+   [
+    2000,
+    1.0,
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2000,
+    3.0,
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    2.0,
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    4.0,
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "a-filter-value-the-column-cannot-take-is-refused",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "scenario"
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data",
+     "filters": [
+      {
+       "tier": [
+        "one"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "csv": "tier,scenario,2000,2001\n1,ssp1,1.0,2.0\n",
+  "error": "Source 'warming': Cannot coerce value(s) ['one'] to Int64: invalid literal for int() with base 10: 'one'"
+ },
+ {
   "name": "reserved-column-refused",
   "chart": {
    "version": 1,

@@ -97,6 +97,25 @@ def test_a_pinned_source_reads_long_rows_one_request_per_filter_set(
     assert list(frame.columns)[:3] == ["year", "value", "region"]
 
 
+def test_a_filter_set_reading_no_year_keeps_later_series_apart(
+    platform: tuple[Bookshelf, list[httpx.Request]],
+) -> None:
+    shelf, reads = platform
+    source = {
+        **PINNED,
+        "filters": [{"year": ["1990"]}, {"region": ["NZL", "AUS"]}],
+        "years": {"min": 2000},
+    }
+    master = {"version": 1, "spec": SPEC, "sources": [source]}
+    frame = ChartSources({}, pinned=PinnedReads(shelf)).values(master)
+    assert len(reads) == 1
+    assert sorted(zip(frame["region"], frame["year"])) == [
+        ("AUS", 2000),
+        ("NZL", 2000),
+        ("NZL", 2001),
+    ]
+
+
 def test_a_redraw_repeats_no_read(platform: tuple[Bookshelf, list[httpx.Request]]) -> None:
     shelf, reads = platform
     pinned = PinnedReads(shelf)

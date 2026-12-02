@@ -8,11 +8,11 @@ import contextlib
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import IO, Any
+from typing import IO, Any, Literal
 
 import pandas as pd
 
-from bookshelf._charts.values import LONG_X, LONG_Y, ChartValuesError, as_text, is_missing
+from bookshelf._charts.values import LONG_X, LONG_Y, ChartValuesError, is_missing
 from bookshelf._consume.frames import year_label
 
 
@@ -24,10 +24,20 @@ class LocalSource:
     type: str = "timeseries"
 
     @classmethod
-    def from_csv(cls, handle: IO[bytes] | Path, *, type: str = "timeseries") -> "LocalSource":
+    def from_csv(
+        cls,
+        handle: IO[bytes] | Path,
+        *,
+        type: str = "timeseries",
+        compression: Literal["infer", "gzip"] = "infer",
+    ) -> "LocalSource":
         """Read a CSV as the platform's reader does: an empty cell is null, and nothing else is."""
         frame = pd.read_csv(
-            handle, keep_default_na=False, na_values=[""], dtype_backend="numpy_nullable"
+            handle,
+            keep_default_na=False,
+            na_values=[""],
+            dtype_backend="numpy_nullable",
+            compression=compression,
         )
         return cls(frame, type=type)
 
@@ -41,7 +51,15 @@ class LocalSource:
 
 def _wide(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict[int, str]]:
     """The rows one per series with a column per year, and each year's column."""
-    years = {int(year_label(column)): str(column) for column in frame.columns if _is_year(column)}
+    years: dict[int, str] = {}
+    for column in frame.columns:
+        if _is_year(column):
+            label = int(year_label(column))
+            if label in years:
+                raise ChartValuesError(
+                    f"Columns '{years[label]}' and '{column}' both hold year {label}."
+                )
+            years[label] = str(column)
     if years:
         return frame, dict(sorted(years.items()))
     if not {LONG_X, LONG_Y} <= set(frame.columns):
@@ -78,7 +96,7 @@ def read_local(
             continue
         if column not in wide.columns:
             raise ChartValuesError(f"This resource has no column '{column}'.")
-        keep = as_text(wide[column]).map(set(values).__contains__)
+        keep = wide[column].isin(_coerced(values, wide[column])).fillna(False)
         wide = wide[keep.astype(bool).to_numpy()]
     window = source.get("years") or {}
     wanted = {int(value) for value in filters.get(LONG_X) or []}
@@ -109,6 +127,22 @@ def read_local(
     with contextlib.suppress(TypeError, ValueError):
         long[LONG_Y] = pd.to_numeric(long[LONG_Y]).astype("Float64")
     return long
+
+
+def _coerced(values: list[str], column: "pd.Series[Any]") -> set[Any]:
+    """Filter values read as the column's type, as the platform's engine reads a query-string value."""
+    try:
+        if pd.api.types.is_bool_dtype(column):
+            return {value.lower() in {"true", "1", "yes"} for value in values}
+        if pd.api.types.is_integer_dtype(column):
+            return {int(value) for value in values}
+        if pd.api.types.is_float_dtype(column):
+            return {float(value) for value in values}
+    except (TypeError, ValueError) as exc:
+        raise ChartValuesError(
+            f"Cannot coerce value(s) {values!r} to {column.dtype}: {exc}"
+        ) from exc
+    return set(values)
 
 
 def _top(wide: pd.DataFrame, columns: list[str], top_n: int) -> pd.DataFrame:

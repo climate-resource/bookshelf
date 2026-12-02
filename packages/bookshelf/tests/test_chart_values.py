@@ -212,3 +212,11 @@ def test_the_row_budget_refuses_a_source_that_passes_it(monkeypatch: pytest.Monk
     origins = {source["id"]: _origin(source["id"]) for source in master["sources"]}
     with pytest.raises(ChartValuesError, match="Source 'b' takes the chart past 7 rows"):
         derive_values(master, {"a": read, "b": read}, origins)
+
+
+def test_two_columns_holding_one_year_are_refused() -> None:
+    sibling = LocalSource(
+        pd.DataFrame({"scenario": ["a"], "2000-01-01": [1.0], "2000-07-01": [2.0]})
+    )
+    with pytest.raises(ChartValuesError, match="both hold year 2000"):
+        read_local(sibling, {"id": "a"}, {})
