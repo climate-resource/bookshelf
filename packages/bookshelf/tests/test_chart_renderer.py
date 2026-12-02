@@ -2,6 +2,7 @@
 
 import subprocess
 import sys
+from importlib.resources import files
 from typing import Any
 from unittest.mock import Mock
 
@@ -245,3 +246,15 @@ def test_without_the_extra_a_draw_says_how_to_install_it(monkeypatch: pytest.Mon
 def test_importing_the_sdk_and_its_cli_loads_no_browser_driver() -> None:
     code = "import sys, bookshelf, bookshelf._cli; assert 'playwright' not in sys.modules, 'loaded'"
     subprocess.run([sys.executable, "-c", code], check=True)
+
+
+def test_the_bundle_ships_with_the_licences_of_what_it_carries() -> None:
+    renderers = files("bookshelf._charts").joinpath("renderers")
+    notices = renderers.joinpath("charts-r1.THIRD_PARTY_NOTICES.txt").read_text(encoding="utf-8")
+    for carried in ("react 19.3.1", "@tanstack/charts 0.18.0", "@fontsource-variable/geist 5.3.0"):
+        assert f"\n{carried}\nLicense: " in notices
+    assert (
+        renderers.joinpath("LICENSE")
+        .read_text(encoding="utf-8")
+        .startswith("Copyright 2026 Climate Resource")
+    )
