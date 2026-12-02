@@ -9,6 +9,16 @@ from bookshelf._core.hashing import sha256_hex
 from bookshelf.publisher.bundle import Bundle, BundleBook
 
 
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Leave the real-Chromium tests out unless the run names them with ``-m chromium``."""
+    if "chromium" in (config.getoption("markexpr") or ""):
+        return
+    kept = [item for item in items if item.get_closest_marker("chromium") is None]
+    if len(kept) != len(items):
+        config.hook.pytest_deselected(items=[item for item in items if item not in kept])
+        items[:] = kept
+
+
 class BundleFactory(Protocol):
     """Builds a bundle under ``tmp_path`` and returns it."""
 

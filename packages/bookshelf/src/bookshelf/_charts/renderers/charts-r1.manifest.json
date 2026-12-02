@@ -1,0 +1,37 @@
+{
+  "renderer": "charts-r1",
+  "bundle": {
+    "file": "charts-r1.html",
+    "sha256": "4ec1557af6c5442e368b6e8e16a72e4d4f012ad4e70c9b90540a552499e7f403"
+  },
+  "chromium": {
+    "revision": "1243",
+    "version": "153.0.8010.12",
+    "playwright": "1.63.0"
+  },
+  "fonts": [
+    {
+      "family": "Geist Variable",
+      "package": "@fontsource-variable/geist",
+      "version": "5.3.0"
+    },
+    {
+      "family": "Geist Mono Variable",
+      "package": "@fontsource-variable/geist-mono",
+      "version": "5.3.0"
+    },
+    {
+      "family": "Brawler",
+      "package": "@fontsource/brawler",
+      "version": "5.3.0"
+    }
+  ],
+  "settings": {
+    "scale": 2,
+    "locale": "en-US",
+    "timeZone": "UTC",
+    "colorScheme": "light",
+    "reducedMotion": "reduce"
+  },
+  "digest": "sha256:e59aeb94fb9dce6b406dc574533364a8eab658b4b08f47e8ffddb0edec41dcb8"
+}

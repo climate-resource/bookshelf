@@ -1,0 +1,2141 @@
+[
+ {
+  "name": "projects-to-drawn-columns",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "scenario"
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data"
+    }
+   ]
+  },
+  "csv": "region,scenario,secret,2000,2001\nWorld,ssp1,s,1.0,2.0\nEU,ssp2,s,3.0,4.0\nAsia,ssp2,s,9.0,9.5\n",
+  "columns": [
+   "year",
+   "value",
+   "scenario",
+   "source_volume",
+   "source_book",
+   "source_resource",
+   "source_id",
+   "source_panel"
+  ],
+  "dtypes": [
+   "Int64",
+   "Float64",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String"
+  ],
+  "rows": [
+   [
+    2000,
+    1.0,
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    2.0,
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2000,
+    3.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2000,
+    9.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    4.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    9.5,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "select-keeps-declared-options",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "scenario"
+    ],
+    "selects": [
+     {
+      "dimension": "region",
+      "default": "World",
+      "options": [
+       {
+        "value": "World",
+        "label": "World"
+       },
+       {
+        "value": "EU",
+        "label": "EU"
+       }
+      ]
+     }
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data"
+    }
+   ]
+  },
+  "csv": "region,scenario,secret,2000,2001\nWorld,ssp1,s,1.0,2.0\nEU,ssp2,s,3.0,4.0\nAsia,ssp2,s,9.0,9.5\n",
+  "columns": [
+   "year",
+   "value",
+   "region",
+   "scenario",
+   "source_volume",
+   "source_book",
+   "source_resource",
+   "source_id",
+   "source_panel"
+  ],
+  "dtypes": [
+   "Int64",
+   "Float64",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String"
+  ],
+  "rows": [
+   [
+    2000,
+    3.0,
+    "EU",
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    4.0,
+    "EU",
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2000,
+    1.0,
+    "World",
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    2.0,
+    "World",
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "filters-exclude-years-min",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "scenario"
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data",
+     "filters": [
+      {
+       "region": [
+        "World",
+        "EU"
+       ]
+      }
+     ],
+     "exclude": [
+      {
+       "region": "EU",
+       "scenario": "ssp2",
+       "secret": "s"
+      }
+     ],
+     "years": {
+      "min": 2001
+     }
+    }
+   ]
+  },
+  "csv": "region,scenario,secret,2000,2001\nWorld,ssp1,s,1.0,2.0\nEU,ssp2,s,3.0,4.0\nAsia,ssp2,s,9.0,9.5\n",
+  "columns": [
+   "year",
+   "value",
+   "scenario",
+   "source_volume",
+   "source_book",
+   "source_resource",
+   "source_id",
+   "source_panel"
+  ],
+  "dtypes": [
+   "Int64",
+   "Float64",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String"
+  ],
+  "rows": [
+   [
+    2001,
+    2.0,
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "years-max",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "scenario"
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data",
+     "years": {
+      "max": 2000
+     }
+    }
+   ]
+  },
+  "csv": "region,scenario,secret,2000,2001\nWorld,ssp1,s,1.0,2.0\nEU,ssp2,s,3.0,4.0\nAsia,ssp2,s,9.0,9.5\n",
+  "columns": [
+   "year",
+   "value",
+   "scenario",
+   "source_volume",
+   "source_book",
+   "source_resource",
+   "source_id",
+   "source_panel"
+  ],
+  "dtypes": [
+   "Int64",
+   "Float64",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String"
+  ],
+  "rows": [
+   [
+    2000,
+    1.0,
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2000,
+    3.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2000,
+    9.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "year-values-in-filters",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "scenario"
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data",
+     "filters": [
+      {
+       "year": [
+        "2001"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "csv": "region,scenario,secret,2000,2001\nWorld,ssp1,s,1.0,2.0\nEU,ssp2,s,3.0,4.0\nAsia,ssp2,s,9.0,9.5\n",
+  "columns": [
+   "year",
+   "value",
+   "scenario",
+   "source_volume",
+   "source_book",
+   "source_resource",
+   "source_id",
+   "source_panel"
+  ],
+  "dtypes": [
+   "Int64",
+   "Float64",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String"
+  ],
+  "rows": [
+   [
+    2001,
+    2.0,
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    4.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    9.5,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "top-n",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "scenario"
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data",
+     "topN": 2
+    }
+   ]
+  },
+  "csv": "region,scenario,secret,2000,2001\nWorld,ssp1,s,1.0,2.0\nEU,ssp2,s,3.0,4.0\nAsia,ssp2,s,9.0,9.5\n",
+  "columns": [
+   "year",
+   "value",
+   "scenario",
+   "source_volume",
+   "source_book",
+   "source_resource",
+   "source_id",
+   "source_panel"
+  ],
+  "dtypes": [
+   "Int64",
+   "Float64",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String"
+  ],
+  "rows": [
+   [
+    2000,
+    9.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2000,
+    3.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    9.5,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    4.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "top-n-ranks-latest-non-null",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "scenario"
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data",
+     "topN": 1
+    }
+   ]
+  },
+  "csv": "region,scenario,2000,2001\nWorld,ssp1,1.0,2.0\nEU,ssp2,8.0,\nAsia,ssp3,3.0,4.0\n",
+  "columns": [
+   "year",
+   "value",
+   "scenario",
+   "source_volume",
+   "source_book",
+   "source_resource",
+   "source_id",
+   "source_panel"
+  ],
+  "dtypes": [
+   "Int64",
+   "Float64",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String"
+  ],
+  "rows": [
+   [
+    2000,
+    8.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    null,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "top-n-in-a-year-window",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "scenario"
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data",
+     "topN": 1,
+     "years": {
+      "max": 2000
+     }
+    }
+   ]
+  },
+  "csv": "region,scenario,secret,2000,2001\nWorld,ssp1,s,1.0,2.0\nEU,ssp2,s,3.0,4.0\nAsia,ssp2,s,9.0,9.5\n",
+  "columns": [
+   "year",
+   "value",
+   "scenario",
+   "source_volume",
+   "source_book",
+   "source_resource",
+   "source_id",
+   "source_panel"
+  ],
+  "dtypes": [
+   "Int64",
+   "Float64",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String"
+  ],
+  "rows": [
+   [
+    2000,
+    9.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "top-n-per-filter-set",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "scenario"
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data",
+     "topN": 1,
+     "filters": [
+      {
+       "region": [
+        "World"
+       ]
+      },
+      {
+       "region": [
+        "EU",
+        "Asia"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "csv": "region,scenario,secret,2000,2001\nWorld,ssp1,s,1.0,2.0\nEU,ssp2,s,3.0,4.0\nAsia,ssp2,s,9.0,9.5\n",
+  "columns": [
+   "year",
+   "value",
+   "scenario",
+   "source_volume",
+   "source_book",
+   "source_resource",
+   "source_id",
+   "source_panel"
+  ],
+  "dtypes": [
+   "Int64",
+   "Float64",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String"
+  ],
+  "rows": [
+   [
+    2000,
+    1.0,
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    2.0,
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2000,
+    9.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    9.5,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "indexed-chart-releases-raw-values",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "scenario"
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data"
+    }
+   ],
+   "transforms": [
+    {
+     "type": "index-baseline",
+     "baselineYear": 2000
+    }
+   ]
+  },
+  "csv": "region,scenario,secret,2000,2001\nWorld,ssp1,s,1.0,2.0\nEU,ssp2,s,3.0,4.0\nAsia,ssp2,s,9.0,9.5\n",
+  "columns": [
+   "year",
+   "value",
+   "scenario",
+   "source_volume",
+   "source_book",
+   "source_resource",
+   "source_id",
+   "source_panel"
+  ],
+  "dtypes": [
+   "Int64",
+   "Float64",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String"
+  ],
+  "rows": [
+   [
+    2000,
+    1.0,
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    2.0,
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2000,
+    3.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2000,
+    9.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    4.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    9.5,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "two-panels-one-resource",
+  "chart": {
+   "version": 1,
+   "figure": {
+    "version": 1,
+    "panels": [
+     {
+      "id": "left",
+      "spec": {
+       "version": 1,
+       "x": "year",
+       "y": "value",
+       "series": [
+        "scenario"
+       ]
+      }
+     },
+     {
+      "id": "right",
+      "spec": {
+       "version": 1,
+       "x": "year",
+       "y": "value",
+       "series": [
+        "region"
+       ]
+      }
+     }
+    ]
+   },
+   "sources": [
+    {
+     "id": "a",
+     "resource": "fig2-data",
+     "panel": "left"
+    },
+    {
+     "id": "b",
+     "resource": "fig2-data",
+     "panel": "right",
+     "filters": [
+      {
+       "region": [
+        "EU"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "csv": "region,scenario,secret,2000,2001\nWorld,ssp1,s,1.0,2.0\nEU,ssp2,s,3.0,4.0\nAsia,ssp2,s,9.0,9.5\n",
+  "columns": [
+   "year",
+   "value",
+   "region",
+   "scenario",
+   "source_volume",
+   "source_book",
+   "source_resource",
+   "source_id",
+   "source_panel"
+  ],
+  "dtypes": [
+   "Int64",
+   "Float64",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String"
+  ],
+  "rows": [
+   [
+    2000,
+    1.0,
+    null,
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "a",
+    "left"
+   ],
+   [
+    2001,
+    2.0,
+    null,
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "a",
+    "left"
+   ],
+   [
+    2000,
+    3.0,
+    null,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "a",
+    "left"
+   ],
+   [
+    2000,
+    9.0,
+    null,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "a",
+    "left"
+   ],
+   [
+    2001,
+    4.0,
+    null,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "a",
+    "left"
+   ],
+   [
+    2001,
+    9.5,
+    null,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "a",
+    "left"
+   ],
+   [
+    2000,
+    3.0,
+    "EU",
+    null,
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "b",
+    "right"
+   ],
+   [
+    2001,
+    4.0,
+    "EU",
+    null,
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "b",
+    "right"
+   ]
+  ]
+ },
+ {
+  "name": "a-single-read-keeps-a-repeated-row",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "scenario"
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data"
+    }
+   ]
+  },
+  "csv": "region,scenario,secret,2000,2001\nWorld,ssp1,s,1.0,2.0\nEU,ssp2,s,3.0,4.0\nAsia,ssp2,s,9.0,9.5\nWorld,ssp1,s,1.0,2.0\n",
+  "columns": [
+   "year",
+   "value",
+   "scenario",
+   "source_volume",
+   "source_book",
+   "source_resource",
+   "source_id",
+   "source_panel"
+  ],
+  "dtypes": [
+   "Int64",
+   "Float64",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String"
+  ],
+  "rows": [
+   [
+    2000,
+    1.0,
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2000,
+    1.0,
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    2.0,
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    2.0,
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2000,
+    3.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2000,
+    9.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    4.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    9.5,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "overlapping-filter-sets-dedupe",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "scenario"
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data",
+     "filters": [
+      {
+       "region": [
+        "World"
+       ]
+      },
+      {
+       "region": [
+        "World",
+        "EU"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "csv": "region,scenario,secret,2000,2001\nWorld,ssp1,s,1.0,2.0\nEU,ssp2,s,3.0,4.0\nAsia,ssp2,s,9.0,9.5\nWorld,ssp1,s,1.0,2.0\n",
+  "columns": [
+   "year",
+   "value",
+   "scenario",
+   "source_volume",
+   "source_book",
+   "source_resource",
+   "source_id",
+   "source_panel"
+  ],
+  "dtypes": [
+   "Int64",
+   "Float64",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String"
+  ],
+  "rows": [
+   [
+    2000,
+    1.0,
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    2.0,
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2000,
+    3.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    4.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "partial-exclusion-excludes-nothing",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "scenario"
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data",
+     "exclude": [
+      {
+       "region": "EU"
+      }
+     ]
+    }
+   ]
+  },
+  "csv": "region,scenario,secret,2000,2001\nWorld,ssp1,s,1.0,2.0\nEU,ssp2,s,3.0,4.0\nAsia,ssp2,s,9.0,9.5\n",
+  "columns": [
+   "year",
+   "value",
+   "scenario",
+   "source_volume",
+   "source_book",
+   "source_resource",
+   "source_id",
+   "source_panel"
+  ],
+  "dtypes": [
+   "Int64",
+   "Float64",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String"
+  ],
+  "rows": [
+   [
+    2000,
+    1.0,
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    2.0,
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2000,
+    3.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2000,
+    9.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    4.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    9.5,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "exclusion-with-a-null-dimension",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "scenario"
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data",
+     "exclude": [
+      {
+       "region": "EU",
+       "scenario": "ssp2",
+       "secret": "s"
+      }
+     ]
+    }
+   ]
+  },
+  "csv": "region,scenario,secret,2000,2001\nWorld,ssp1,,1.0,2.0\nEU,ssp2,s,3.0,4.0\n",
+  "columns": [
+   "year",
+   "value",
+   "scenario",
+   "source_volume",
+   "source_book",
+   "source_resource",
+   "source_id",
+   "source_panel"
+  ],
+  "dtypes": [
+   "Int64",
+   "Float64",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String"
+  ],
+  "rows": [
+   [
+    2000,
+    1.0,
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    2.0,
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "exclusion-of-a-numeric-dimension",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "scenario",
+     "tier"
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data",
+     "exclude": [
+      {
+       "tier": 2,
+       "scenario": "ssp2"
+      }
+     ]
+    }
+   ]
+  },
+  "csv": "tier,scenario,2000,2001\n1,ssp1,1.0,2.0\n2,ssp2,3.0,4.0\n",
+  "columns": [
+   "year",
+   "value",
+   "scenario",
+   "tier",
+   "source_volume",
+   "source_book",
+   "source_resource",
+   "source_id",
+   "source_panel"
+  ],
+  "dtypes": [
+   "Int64",
+   "Float64",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String"
+  ],
+  "rows": [
+   [
+    2000,
+    1.0,
+    "ssp1",
+    "1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    2.0,
+    "ssp1",
+    "1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "numeric-select-compares-as-text",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "scenario"
+    ],
+    "selects": [
+     {
+      "dimension": "tier",
+      "options": [
+       {
+        "value": "1",
+        "label": "One"
+       }
+      ]
+     }
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data"
+    }
+   ]
+  },
+  "csv": "tier,scenario,2000,2001\n1,ssp1,1.0,2.0\n2,ssp2,3.0,4.0\n",
+  "columns": [
+   "year",
+   "value",
+   "scenario",
+   "tier",
+   "source_volume",
+   "source_book",
+   "source_resource",
+   "source_id",
+   "source_panel"
+  ],
+  "dtypes": [
+   "Int64",
+   "Float64",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String"
+  ],
+  "rows": [
+   [
+    2000,
+    1.0,
+    "ssp1",
+    "1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    2.0,
+    "ssp1",
+    "1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "drawn-fields-from-layers-encodings-combine",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "combine:place"
+    ],
+    "combine": {
+     "combine:place": [
+      "region",
+      "scenario"
+     ]
+    },
+    "encodings": [
+     {
+      "dimension": "scenario",
+      "channel": "color",
+      "where": {
+       "gas": "co2"
+      }
+     }
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data"
+    }
+   ]
+  },
+  "csv": "region,scenario,gas,unit,2000,2001\nWorld,ssp1,co2,Mt,1.0,2.0\nEU,ssp2,ch4,Mt,3.0,4.0\n",
+  "columns": [
+   "year",
+   "value",
+   "gas",
+   "region",
+   "scenario",
+   "source_volume",
+   "source_book",
+   "source_resource",
+   "source_id",
+   "source_panel"
+  ],
+  "dtypes": [
+   "Int64",
+   "Float64",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String"
+  ],
+  "rows": [
+   [
+    2000,
+    3.0,
+    "ch4",
+    "EU",
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    4.0,
+    "ch4",
+    "EU",
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2000,
+    1.0,
+    "co2",
+    "World",
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    2.0,
+    "co2",
+    "World",
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "two-sources-with-different-columns",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "scenario",
+     "region"
+    ]
+   },
+   "sources": [
+    {
+     "id": "a",
+     "resource": "fig2-data",
+     "filters": [
+      {
+       "region": [
+        "World"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "b",
+     "resource": "fig2-data",
+     "filters": [
+      {
+       "region": [
+        "EU"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "csv": "region,scenario,secret,2000,2001\nWorld,ssp1,s,1.0,2.0\nEU,ssp2,s,3.0,4.0\nAsia,ssp2,s,9.0,9.5\n",
+  "columns": [
+   "year",
+   "value",
+   "region",
+   "scenario",
+   "source_volume",
+   "source_book",
+   "source_resource",
+   "source_id",
+   "source_panel"
+  ],
+  "dtypes": [
+   "Int64",
+   "Float64",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String"
+  ],
+  "rows": [
+   [
+    2000,
+    1.0,
+    "World",
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "a",
+    ""
+   ],
+   [
+    2001,
+    2.0,
+    "World",
+    "ssp1",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "a",
+    ""
+   ],
+   [
+    2000,
+    3.0,
+    "EU",
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "b",
+    ""
+   ],
+   [
+    2001,
+    4.0,
+    "EU",
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "b",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "long-tabular-parquet-sibling",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "scenario"
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data",
+     "filters": [
+      {
+       "region": [
+        "EU"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "sibling": {
+   "type": "tabular",
+   "columns": {
+    "region": [
+     "World",
+     "World",
+     "EU",
+     "EU"
+    ],
+    "scenario": [
+     "ssp1",
+     "ssp1",
+     "ssp2",
+     "ssp2"
+    ],
+    "year": [
+     2000,
+     2001,
+     2000,
+     2001
+    ],
+    "value": [
+     1.0,
+     2.0,
+     3.0,
+     4.0
+    ],
+    "secret": [
+     "s",
+     "s",
+     "s",
+     "s"
+    ]
+   }
+  },
+  "error": "Source 'warming': This resource has no year axis, so it has no long shape."
+ },
+ {
+  "name": "long-timeseries-parquet-sibling",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "scenario"
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data",
+     "filters": [
+      {
+       "region": [
+        "EU"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "sibling": {
+   "type": "timeseries",
+   "columns": {
+    "region": [
+     "World",
+     "World",
+     "EU",
+     "EU"
+    ],
+    "scenario": [
+     "ssp1",
+     "ssp1",
+     "ssp2",
+     "ssp2"
+    ],
+    "year": [
+     2000,
+     2001,
+     2000,
+     2001
+    ],
+    "value": [
+     1.0,
+     2.0,
+     3.0,
+     4.0
+    ],
+    "secret": [
+     "s",
+     "s",
+     "s",
+     "s"
+    ]
+   }
+  },
+  "columns": [
+   "year",
+   "value",
+   "scenario",
+   "source_volume",
+   "source_book",
+   "source_resource",
+   "source_id",
+   "source_panel"
+  ],
+  "dtypes": [
+   "Int64",
+   "Float64",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String"
+  ],
+  "rows": [
+   [
+    2000,
+    3.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    4.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "wide-tabular-parquet-sibling",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "scenario"
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data",
+     "filters": [
+      {
+       "region": [
+        "EU"
+       ]
+      }
+     ],
+     "topN": 1
+    }
+   ]
+  },
+  "sibling": {
+   "type": "tabular",
+   "columns": {
+    "region": [
+     "World",
+     "EU"
+    ],
+    "scenario": [
+     "ssp1",
+     "ssp2"
+    ],
+    "secret": [
+     "s",
+     "s"
+    ],
+    "2000": [
+     1.0,
+     3.0
+    ],
+    "2001": [
+     2.0,
+     null
+    ]
+   }
+  },
+  "error": "Source 'warming': This resource has no year axis, so it has no long shape."
+ },
+ {
+  "name": "wide-timeseries-parquet-sibling",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "scenario"
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data",
+     "filters": [
+      {
+       "region": [
+        "EU",
+        "World"
+       ]
+      }
+     ],
+     "topN": 1
+    }
+   ]
+  },
+  "sibling": {
+   "type": "timeseries",
+   "columns": {
+    "region": [
+     "World",
+     "EU"
+    ],
+    "scenario": [
+     "ssp1",
+     "ssp2"
+    ],
+    "secret": [
+     "s",
+     "s"
+    ],
+    "2000": [
+     1.0,
+     3.0
+    ],
+    "2001": [
+     2.0,
+     null
+    ]
+   }
+  },
+  "columns": [
+   "year",
+   "value",
+   "scenario",
+   "source_volume",
+   "source_book",
+   "source_resource",
+   "source_id",
+   "source_panel"
+  ],
+  "dtypes": [
+   "Int64",
+   "Float64",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String",
+   "String"
+  ],
+  "rows": [
+   [
+    2000,
+    3.0,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ],
+   [
+    2001,
+    null,
+    "ssp2",
+    "<volume>",
+    "<book>",
+    "fig2-data",
+    "warming",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "reserved-column-refused",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "year",
+    "y": "value",
+    "series": [
+     "source_id"
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data"
+    }
+   ]
+  },
+  "csv": "source_id,2000\nx,1.0\n",
+  "error": "Source 'warming' draws column 'source_id', whose name the values entry reserves for where a row came from"
+ },
+ {
+  "name": "axis-other-than-year-refused",
+  "chart": {
+   "version": 1,
+   "spec": {
+    "version": 2,
+    "x": "region",
+    "y": "value",
+    "series": [
+     "scenario"
+    ]
+   },
+   "sources": [
+    {
+     "id": "warming",
+     "resource": "fig2-data"
+    }
+   ]
+  },
+  "csv": "region,scenario,secret,2000,2001\nWorld,ssp1,s,1.0,2.0\nEU,ssp2,s,3.0,4.0\nAsia,ssp2,s,9.0,9.5\n",
+  "error": "Source 'warming' feeds a spec that plots other than 'year' against 'value', which a source's long rows cannot fill"
+ }
+]

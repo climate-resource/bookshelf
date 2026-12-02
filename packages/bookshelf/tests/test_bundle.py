@@ -410,6 +410,13 @@ def test_the_synthesised_pointer_hash_matches_the_backend_seed() -> None:
     )
 
 
+def test_a_chart_pointer_hash_matches_the_platforms_vector() -> None:
+    """The chart case of the platform's ``tests/data/pointer_hash_vectors.json``."""
+    assert synthesise_pointer_hash(
+        type_="chart", external_uri="https://example.com/charts/warming.json"
+    ) == ("sha256:3e17e3ca0544e6fb3fbca0200870859d5bb4457020f656adcb5ac1a25a98d1cd")
+
+
 def test_a_figure_is_stored_as_a_png() -> None:
     assert resource_filename("sha256:" + "a" * 64, "figure").endswith(".png")
 

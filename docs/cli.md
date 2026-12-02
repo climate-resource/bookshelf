@@ -124,7 +124,7 @@ Options:
 - `--publisher <str>`: Publisher organisation.
 - `--licence, --license <str>`: SPDX licence identifier.
 - `--coverage-year <int>`: Year the volume's data must cover.
-- `--type <timeseries|geospatial|tabular|document|binary|figure|gridded>`: Resource type the volume contains.
+- `--type <timeseries|geospatial|tabular|document|binary|figure|gridded|chart>`: Resource type the volume contains.
 - `--deprecated / --no-deprecated`: Restrict to deprecated or to active volumes. Omitted means both.
 - `--limit <int range>`: Maximum results.  \[default: 20; 1&lt;=x&lt;=1000]
 - `--offset <int range>`: Results to skip.  \[default: 0; x>=0]
@@ -238,7 +238,7 @@ Arguments:
 
 Options:
 
-- `--type <timeseries|geospatial|tabular|document|binary|figure|gridded>`: Resource type the file registers under. Never inferred from the name.  \[required]
+- `--type <timeseries|geospatial|tabular|document|binary|figure|gridded|chart>`: Resource type the file registers under. Never inferred from the name.  \[required]
 - `--name <str>`: Resource name. Defaults to the file name, flattened.
 - `--description <str>`: What the file is.
 - `--tag <str>`: Catalogue tag. Repeatable.
@@ -372,6 +372,62 @@ $ bookshelf cache path [OPTIONS]
 Options:
 
 - `--json`: Emit the path as JSON.
+
+### `bookshelf charts`
+
+Preview and render chart bundles before they are published.
+
+```console
+$ bookshelf charts [OPTIONS] COMMAND [ARGS]...
+```
+
+### `bookshelf charts preview`
+
+Serve a local page that draws the chart, opened in your own browser.
+
+Prints the page's address, and serves it until interrupted.
+Errors in the bundle or its sources show on the page, over the last good drawing.
+
+```console
+$ bookshelf charts preview [OPTIONS] {chart}
+```
+
+Arguments:
+
+- `chart`: The chart bundle JSON file.  \[required]
+
+Options:
+
+- `--watch`: Redraw whenever the file changes.
+- `--data <str>`: A same-Book source's file as NAME=PATH (CSV or parquet), read as a timeseries. Repeatable.
+- `--bundle <path>`: A recorded bundle whose entries feed same-Book sources. Defaults to ./bundle when it exists.
+- `--port <int>`: Port to serve on. 0 picks a free one.  \[default: 0]
+- `--open / --no-open`: Open the page in the default browser.  \[default: open]
+
+### `bookshelf charts render`
+
+Write the values the chart's publish would write, and draw it as a PNG.
+
+The values go to CHART.values.csv and CHART.values.parquet, named after the bundle file.
+A same-Book source's rows name their Book 'draft', since it has no edition until it is published.
+The PNG goes to CHART.png, and needs the charts extra and Chromium.
+
+```console
+$ bookshelf charts render [OPTIONS] {chart}
+```
+
+Arguments:
+
+- `chart`: The chart bundle JSON file.  \[required]
+
+Options:
+
+- `--out <path>`: Directory to write into.  \[default: .]
+- `--data <str>`: A same-Book source's file as NAME=PATH (CSV or parquet), read as a timeseries. Repeatable.
+- `--bundle <path>`: A recorded bundle whose entries feed same-Book sources. Defaults to ./bundle when it exists.
+- `--width <int range>`: Image width in CSS pixels.  \[default: 1200; 320&lt;=x&lt;=4000]
+- `--image / --no-image`: Draw the PNG, or write the values only.  \[default: image]
+- `--json`: Emit the summary as JSON.
 
 ### `bookshelf volume`
 

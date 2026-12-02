@@ -1425,6 +1425,7 @@ class ResourceType(StrEnum):
     binary = "binary"
     figure = "figure"
     gridded = "gridded"
+    chart = "chart"
 
 
 class RetryJobRequest(BaseModel):

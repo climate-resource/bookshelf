@@ -6,6 +6,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Self
 from uuid import UUID
 
+from bookshelf._charts.bundle import chart_bytes, parse_chart, same_book_resources
 from bookshelf._consume.presentation import Describable, Sections
 from bookshelf._core.client import BookshelfClient
 from bookshelf._core.names import book_coordinate
@@ -57,17 +58,35 @@ def _attach_request(
 
 
 def _sidecar_name(name: str) -> str:
-    """Return the entry name the plotted values of figure ``name`` are written under."""
+    """Return the entry name the plotted values of figure or chart ``name`` are written under."""
     return f"{name}-data"
 
 
-def _check_figure_data(type: str | models.ResourceType, data: object | None) -> None:
-    """Refuse plotted values for anything but a figure, before anything is registered."""
-    if data is not None and type != models.ResourceType.figure:
+# The type each kind of plot writes its ``data=`` as: a chart reads a timeseries' year axis.
+_SIDECAR_TYPES = {models.ResourceType.figure: "tabular", models.ResourceType.chart: "timeseries"}
+
+
+def _check_plot_data(
+    type: str | models.ResourceType, name: str, obj: object, data: object | None
+) -> None:
+    """Refuse plotted values for anything but a figure or a chart, before anything is registered.
+
+    A chart reads its values through a source, so it must name the entry they are written under.
+    """
+    if data is None:
+        return
+    if type not in _SIDECAR_TYPES:
         raise ValueError(
-            f"data= records the values a figure plots, and this write is type {str(type)!r}. "
-            'Pass type="figure", or write the values as their own entry.'
+            f"data= records the values a figure or chart plots, and this write is type {str(type)!r}. "
+            'Pass type="figure" or type="chart", or write the values as their own entry.'
         )
+    if type == models.ResourceType.chart:
+        sidecar = _sidecar_name(name)
+        if sidecar not in same_book_resources(parse_chart(chart_bytes(obj))):
+            raise ValueError(
+                f"data= is written as {sidecar!r}, and chart {name!r} names no source {sidecar!r}. "
+                f'Add a source {{"id": ..., "resource": "{sidecar}"}} to the chart.'
+            )
 
 
 class DraftBook(Describable):
@@ -157,9 +176,10 @@ class DraftBook(Describable):
         and a public figure is refused here unless it has an ``alt_text``.
         ``data`` records the values a ``type="figure"`` plots beside it,
         as a ``tabular`` entry named ``{name}-data`` that the figure was drawn from.
-        The values carry the figure's ``used`` inputs and ``visibility``.
+        For a ``type="chart"`` it is a ``timeseries`` entry, which the chart names as a source.
+        The values carry the figure's or chart's ``used`` inputs and ``visibility``.
         """
-        _check_figure_data(type, data)
+        _check_plot_data(type, name, obj, data)
         activity = self._writing_activity()
         helpers.check_figure_facts(
             type,
@@ -171,7 +191,11 @@ class DraftBook(Describable):
         sidecar = None
         if data is not None:
             sidecar = self.write(
-                _sidecar_name(name), data, type="tabular", used=used, visibility=visibility
+                _sidecar_name(name),
+                data,
+                type=_SIDECAR_TYPES[models.ResourceType(type)],
+                used=used,
+                visibility=visibility,
             )
             used = self._figure_used(used, sidecar)
         resource = activity.register(
@@ -196,6 +220,50 @@ class DraftBook(Describable):
         if sidecar is not None:
             self._cite_sidecar(resource, sidecar)
         return resource
+
+    def write_chart(
+        self,
+        name: str,
+        bundle: object,
+        *,
+        data: object | None = None,
+        used: Sequence[UsedInput] = (),
+        visibility: VisibilityInput = INHERIT,
+        tags: Sequence[str] = (),
+        description: str | None = None,
+        authors: Sequence[AuthorInput] | None = None,
+        license: str | None = None,
+        license_url: str | None = None,
+        metadata: Mapping[str, Any] | None = None,
+    ) -> Any:  # noqa: ANN401
+        """Register a chart resource under ``name``, from a chart bundle in either wrapper shape.
+
+        ``bundle`` is the bundle as a dict, which is written as canonical JSON,
+        or as JSON bytes or a ``Path``, which are written as given.
+        A single chart is ``{version, spec, transforms, sources}``,
+        and a multi-panel chart is ``{version, figure, transforms, sources}``.
+        A source either names an entry of this Book, ``{"id", "resource"}``,
+        or is pinned to a published edition, ``{"id", "volume", "version", "edition", "resource"}``.
+
+        ``data`` records a timeseries beside the chart as ``{name}-data``,
+        and the chart must name it as a source.
+        When the Book is published, the platform writes the rows the chart draws as ``{name}.values``.
+        Run ``bookshelf charts preview`` or ``bookshelf charts render`` to see it first.
+        """
+        return self.write(
+            name,
+            bundle,
+            type=models.ResourceType.chart,
+            used=used,
+            data=data,
+            visibility=visibility,
+            tags=tags,
+            description=description,
+            authors=authors,
+            license=license,
+            license_url=license_url,
+            metadata=metadata,
+        )
 
     def _figure_used(self, used: Sequence[UsedInput], sidecar: UsedInput) -> Sequence[UsedInput]:
         """The inputs a figure registers with, given the plotted values written beside it."""
