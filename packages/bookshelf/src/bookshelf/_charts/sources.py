@@ -14,17 +14,13 @@ import pandas as pd
 
 from bookshelf._charts.local import LocalSource, read_local
 from bookshelf._charts.values import LONG_X, LONG_Y, ChartValuesError, Reader, derive_values
+from bookshelf._consume.selection import in_list_value
 
 if TYPE_CHECKING:
     from bookshelf._facade import Bookshelf
 
 # A same-Book source has no edition before it is published, so a local render names its Book this.
 DRAFT_BOOK = "draft"
-
-
-def _escaped(value: str) -> str:
-    """A filter value as the long read's ``in`` list takes it, with its own commas escaped."""
-    return value.replace("\\", "\\\\").replace(",", "\\,")
 
 
 def long_read_params(
@@ -37,7 +33,7 @@ def long_read_params(
     params = {"$shape": "long"}
     for column, values in sorted(filters.items()):
         if column != LONG_X and values:
-            params[f"{column}.in"] = ",".join(_escaped(str(value)) for value in values)
+            params[f"{column}.in"] = ",".join(in_list_value(str(value)) for value in values)
     window = source.get("years") or {}
     low, high = window.get("min"), window.get("max")
     if filters.get(LONG_X):

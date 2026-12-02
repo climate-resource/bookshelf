@@ -9,7 +9,7 @@ Playwright is the ``charts`` extra, so a plain install never pulls in a browser.
 import hashlib
 import json
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from functools import cache
 from importlib import metadata
 from importlib.resources import files
@@ -126,7 +126,7 @@ class DrawResult:
     png: bytes | None = None
     reason: str | None = None
     errors: Sequence[str] = ()
-    warnings: Sequence[str] = field(default_factory=tuple)
+    warnings: Sequence[str] = ()
 
 
 def _sync_playwright() -> Any:  # noqa: ANN401

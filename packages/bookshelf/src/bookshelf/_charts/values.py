@@ -144,10 +144,10 @@ def values_frame(parts: Sequence[SourceRows], *, x: str, y: str) -> pd.DataFrame
                 f"Source '{part.origin['source_id']}' holds a '{x}' or '{y}' value "
                 f"the values entry cannot store: {err}"
             ) from err
-        keys = [*dimensions, x]
+        columns = [conformed[key].tolist() for key in [*dimensions, x]]
         order = sorted(
             range(len(conformed)),
-            key=lambda row: tuple(_sort_key(conformed[key].iat[row]) for key in keys),
+            key=lambda row: tuple(_sort_key(column[row]) for column in columns),
         )
         conformed = conformed.iloc[order].reset_index(drop=True)
         for name in ORIGIN_COLUMNS:

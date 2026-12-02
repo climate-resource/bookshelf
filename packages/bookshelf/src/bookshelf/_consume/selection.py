@@ -108,7 +108,8 @@ def _year_bound(name: str, bound: object) -> int | None:
         raise TypeError(f"{name} must be an integer year") from None
 
 
-def _escaped(value: FilterValue) -> str:
+def in_list_value(value: FilterValue) -> str:
+    """Spell a value inside an ``in`` list, escaping the commas that separate the list."""
     return wire_text(value).replace("\\", "\\\\").replace(",", "\\,")
 
 
@@ -169,7 +170,7 @@ class Selection:
             elif len(values) == 1:
                 params[f"{column}.eq"] = wire_text(values[0])
             else:
-                params[f"{column}.in"] = ",".join(_escaped(value) for value in values)
+                params[f"{column}.in"] = ",".join(in_list_value(value) for value in values)
         if self.year_min is not None:
             params["$year.min"] = str(self.year_min)
         if self.year_max is not None:
@@ -388,6 +389,7 @@ __all__ = [
     "Filters",
     "Order",
     "Selection",
+    "in_list_value",
     "native_scalar",
     "positive_int",
     "unknown_filter_column",
