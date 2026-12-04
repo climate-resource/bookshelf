@@ -66,7 +66,11 @@ def test_temporal_and_decimal_cells_are_sent_as_the_platform_writes_them(tmp_pat
     }
     path = tmp_path / "r.parquet"
     pd.DataFrame(
-        {"when": pd.to_datetime(["2020-01-02"]), "amount": [Decimal("1.5")], "2000": [1.0]}
+        {
+            "when": pd.to_datetime(["2020-01-02"]).astype("datetime64[us]"),
+            "amount": [Decimal("1.5")],
+            "2000": [1.0],
+        }
     ).to_parquet(path)
 
     body = draft_body(chart, ChartSources({"r": LocalSource.from_path(path)}).drawn(chart))

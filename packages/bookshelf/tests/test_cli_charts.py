@@ -341,7 +341,12 @@ def test_watch_posts_a_new_draft_when_the_old_one_cannot_be_replaced(
     )
 
     assert code == EXIT_OK, stderr
-    assert [method for method, _, _ in drafts.requests] == ["POST", "PUT", "POST"]
+    assert [(method, path) for method, path, _ in drafts.requests] == [
+        ("POST", "/v1/explorer/charts/preview"),
+        ("PUT", "/v1/explorer/charts/preview/d1"),
+        ("POST", "/v1/explorer/charts/preview"),
+    ]
+    assert [body["spec"].get("title") for _, _, body in drafts.requests] == [None, "Later", "Later"]
     pages = [json.loads(line)["page"] for line in stdout.splitlines()]
     assert pages == [f"{API_URL}/charts/preview/d1", f"{API_URL}/charts/preview/d3"]
     assert opened == pages
