@@ -341,6 +341,9 @@ class BookshelfClient:
     ) -> models.BookCorrectionResponse:
         return ops.parse_correct_book(self._send(ops.build_correct_book(book_id, request)))
 
+    def create_chart_draft(self, bundle: Mapping[str, object]) -> models.ChartDraftCreated:
+        return ops.parse_create_chart_draft(self._send(ops.build_create_chart_draft(bundle)))
+
     def create_preview(
         self, repository: str, pr_number: int, request: models.PreviewCreate
     ) -> models.PreviewDetail:
@@ -646,6 +649,13 @@ class BookshelfClient:
         self, request: models.RegisterResourcesRequest
     ) -> models.RegisterResourcesResponse:
         return ops.parse_register_resources(self._send(ops.build_register_resources(request)))
+
+    def replace_chart_draft(
+        self, draft_id: str, bundle: Mapping[str, object]
+    ) -> models.ChartDraftCreated:
+        return ops.parse_replace_chart_draft(
+            self._send(ops.build_replace_chart_draft(draft_id, bundle))
+        )
 
     def replay_bundle(self, request: models.BundleReplayRequest) -> models.BundleReplayResponse:
         return ops.parse_replay_bundle(self._send(ops.build_replay_bundle(request)))

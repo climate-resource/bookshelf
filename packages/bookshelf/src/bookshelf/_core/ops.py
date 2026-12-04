@@ -429,6 +429,29 @@ LIST_RESOURCE_EVENTS = _op(
         response_models=(models.RegistrationEventsResponse,),
     )
 )
+CREATE_CHART_DRAFT = _op(
+    OpSpec(
+        operation_id="explorerCreateChartDraft",
+        method="POST",
+        path_template="/v1/explorer/charts/preview",
+        success_statuses=(201,),
+        error_statuses=(401, 403, 422),
+        request_model=models.ChartBundle,
+        response_models=(models.ChartDraftCreated,),
+    )
+)
+REPLACE_CHART_DRAFT = _op(
+    OpSpec(
+        operation_id="explorerReplaceChartDraft",
+        method="PUT",
+        path_template="/v1/explorer/charts/preview/{draft_id}",
+        success_statuses=(200,),
+        error_statuses=(401, 403, 404, 422),
+        supplied_parameters=(("path", "draft_id"),),
+        request_model=models.ChartBundle,
+        response_models=(models.ChartDraftCreated,),
+    )
+)
 CREATE_PREVIEW = _op(
     OpSpec(
         operation_id="previewsCreatePreview",
@@ -1221,6 +1244,31 @@ def _preview_detail(op: OpSpec, response: ApiResponse) -> models.PreviewDetail:
     payload = json.loads(response.content)
     _restore_utc_fields(payload, ("created_at", "sealed_at"))
     return models.PreviewDetail.model_validate(payload)
+
+
+def build_create_chart_draft(bundle: Mapping[str, object]) -> ApiRequest:
+    """The bundle goes as given, since a draft takes source forms a saved chart's model refuses."""
+    return ApiRequest(method="POST", path=CREATE_CHART_DRAFT.path_template, json_body=bundle)
+
+
+@_decodes
+def parse_create_chart_draft(response: ApiResponse) -> models.ChartDraftCreated:
+    _check(CREATE_CHART_DRAFT, response)
+    return models.ChartDraftCreated.model_validate_json(response.content)
+
+
+def build_replace_chart_draft(draft_id: str, bundle: Mapping[str, object]) -> ApiRequest:
+    return ApiRequest(
+        method="PUT",
+        path=REPLACE_CHART_DRAFT.path_template.format(draft_id=_segment(draft_id)),
+        json_body=bundle,
+    )
+
+
+@_decodes
+def parse_replace_chart_draft(response: ApiResponse) -> models.ChartDraftCreated:
+    _check(REPLACE_CHART_DRAFT, response)
+    return models.ChartDraftCreated.model_validate_json(response.content)
 
 
 def build_create_preview(

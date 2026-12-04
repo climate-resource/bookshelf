@@ -75,6 +75,7 @@ def check_chart(master: object) -> None:
         raise ChartBundleError(
             "a chart bundle holds exactly one of 'spec' (a single chart) or 'figure' (a multi-panel chart)"
         )
+    specs = _specs(master)
     sources = master.get("sources")
     if not isinstance(sources, list):
         raise ChartBundleError("a chart bundle must list its 'sources'")
@@ -96,10 +97,35 @@ def check_chart(master: object) -> None:
                 f"source '{source['id']}' is pinned to another volume, so it names its 'version' "
                 "and an integer 'edition'"
             )
-        if "figure" in master and "panel" not in source:
+        if "figure" in master and source.get("panel") not in specs:
             raise ChartBundleError(
-                f"source '{source['id']}' of a multi-panel chart names its 'panel'"
+                f"source '{source['id']}' of a multi-panel chart names its 'panel', "
+                f"one of {', '.join(sorted(specs))}"
             )
+
+
+def _specs(master: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
+    """The chart's specs by the panel name a source gives, each checked to plot an x and a y."""
+    if "spec" in master:
+        specs = {"": master["spec"]}
+    else:
+        figure = master["figure"]
+        panels = figure.get("panels") if isinstance(figure, Mapping) else None
+        if not isinstance(panels, list) or not all(isinstance(panel, Mapping) for panel in panels):
+            raise ChartBundleError("a multi-panel chart's 'figure' lists its 'panels'")
+        specs = {}
+        for panel in panels:
+            specs[str(panel.get("id"))] = panel.get("spec")
+            inset = panel.get("inset")
+            if inset:
+                specs[f"{panel.get('id')}.inset"] = (
+                    inset.get("spec") if isinstance(inset, Mapping) else None
+                )
+    for name, spec in specs.items():
+        if not isinstance(spec, Mapping) or "x" not in spec or "y" not in spec:
+            where = f"panel '{name}'" if name else "the chart"
+            raise ChartBundleError(f"the spec of {where} must name its 'x' and 'y'")
+    return specs
 
 
 def same_book_resources(master: Mapping[str, Any]) -> set[str]:

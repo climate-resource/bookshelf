@@ -1,8 +1,8 @@
 {
-  "renderer": "charts-r1",
+  "renderer": "charts-r2",
   "bundle": {
-    "file": "charts-r1.html",
-    "sha256": "4ec1557af6c5442e368b6e8e16a72e4d4f012ad4e70c9b90540a552499e7f403"
+    "file": "charts-r2.html",
+    "sha256": "af9dc0648dc6bc826eb8092300deb2b0631de21bbc33edb172ae36a0a0c99f66"
   },
   "chromium": {
     "revision": "1243",
@@ -33,5 +33,5 @@
     "colorScheme": "light",
     "reducedMotion": "reduce"
   },
-  "digest": "sha256:e59aeb94fb9dce6b406dc574533364a8eab658b4b08f47e8ffddb0edec41dcb8"
+  "digest": "sha256:4e46dcb223fbab67ef94a3f6097c5dadf10bd417800ca88d3f1d0ed062391109"
 }

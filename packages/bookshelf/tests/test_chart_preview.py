@@ -68,7 +68,7 @@ def test_the_payload_holds_the_chart_and_the_values_its_publish_would_write(
 ) -> None:
     payload = watched.get("payload").json()
     assert payload["resource"] == CHART
-    assert payload["renderer"] == "charts-r1"
+    assert payload["renderer"] == "charts-r2"
     assert [(row["year"], row["value"], row["source_id"]) for row in payload["rows"]] == [
         (2000, 1.0, "warming"),
         (2001, 2.0, "warming"),
@@ -121,7 +121,7 @@ def test_the_payload_without_the_runs_secret_path_is_not_found(chart_file: Path)
 
 
 def test_the_page_carries_the_renderer_the_chart_needs(watched: httpx.Client) -> None:
-    assert 'latest.renderer !== "charts-r1"' in watched.get("").text
+    assert 'latest.renderer !== "charts-r2"' in watched.get("").text
 
 
 def test_without_watch_the_first_drawing_stays(chart_file: Path) -> None:
@@ -147,7 +147,7 @@ def test_a_failed_source_is_tried_again_without_an_edit(
 
     payload = ChartPayload(chart_file, values)
     assert "the platform is down" in json.loads(payload.current()[1])["error"]
-    assert json.loads(payload.current()[1])["renderer"] == "charts-r1"
+    assert json.loads(payload.current()[1])["renderer"] == "charts-r2"
     assert outcomes == []
 
 

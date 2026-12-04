@@ -1927,7 +1927,7 @@
           "explorer"
         ],
         "summary": "Create Chart Draft",
-        "description": "Store a chart or figure bundle for preview and return a link to it.\n\nRequires authentication.\nNothing is saved as a chart.\nThe draft is readable by anyone with the link for 7 days.\nSources are not checked,\nso a source the viewer cannot read and that has no inline rows fails to draw\nrather than failing the post.",
+        "description": "Store a chart or figure bundle for preview and return a link to it.\n\nRequires authentication.\nNothing is saved as a chart.\nThe draft expires after 7 days.\nA draft without rows is readable by anyone with the link.\nOne with rows is readable only by its creator and members of the creator's organisation.\nSources are not checked,\nso a source the viewer cannot read and that has no inline rows fails to draw\nrather than failing the post.",
         "operationId": "explorerCreateChartDraft",
         "requestBody": {
           "content": {
@@ -1976,12 +1976,78 @@
       }
     },
     "/v1/explorer/charts/preview/{draft_id}": {
+      "put": {
+        "tags": [
+          "explorer"
+        ],
+        "summary": "Replace Chart Draft",
+        "description": "Replace a draft's bundle under the same id, so an open preview page redraws it.\n\nOnly the draft's creator may replace it.\nThe draft gets the next revision, the creator's current organisation and a fresh 7 days.\nA draft the caller cannot read, or that has expired, is a 404.",
+        "operationId": "explorerReplaceChartDraft",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ChartBundle"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FigureBundle"
+                  }
+                ],
+                "title": "Bundle"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChartDraftCreated"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      },
       "get": {
         "tags": [
           "explorer"
         ],
         "summary": "Get Chart Draft",
-        "description": "Get a chart bundle posted for preview.\n\nA missing and an expired draft both return 404.",
+        "description": "Get a chart bundle posted for preview.\n\nA draft with rows is readable only by its creator and members of the creator's organisation.\nA missing, expired or unreadable draft returns 404.\nThe ETag names the draft's revision, so a page polling with If-None-Match gets a 304 until it is replaced.",
         "operationId": "explorerGetChartDraft",
         "security": [
           {},
@@ -2013,6 +2079,16 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "304": {
+            "description": "Not modified; the draft's revision matched If-None-Match.",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -9420,7 +9496,7 @@
               }
             ],
             "title": "Rows",
-            "description": "Long rows keyed by source id, each with `year` and `value`. A source with inline rows is drawn from them instead of being read."
+            "description": "Long rows keyed by source id, each with `year` and `value`. A source with inline rows is drawn from them instead of being read. At most 60000 rows in all."
           },
           "version": {
             "type": "integer",
@@ -9504,6 +9580,11 @@
             "title": "Url",
             "description": "Frontend path that renders the draft"
           },
+          "revision": {
+            "type": "integer",
+            "title": "Revision",
+            "description": "Counts the bundles posted under this id, starting at 1"
+          },
           "expires_at": {
             "type": "string",
             "title": "Expires At",
@@ -9522,6 +9603,7 @@
         "required": [
           "id",
           "url",
+          "revision",
           "expires_at"
         ],
         "title": "ChartDraftCreated",
@@ -9545,6 +9627,11 @@
             ],
             "title": "Bundle"
           },
+          "revision": {
+            "type": "integer",
+            "title": "Revision",
+            "description": "Counts the bundles posted under this id, starting at 1"
+          },
           "expires_at": {
             "type": "string",
             "title": "Expires At",
@@ -9555,6 +9642,7 @@
         "required": [
           "id",
           "bundle",
+          "revision",
           "expires_at"
         ],
         "title": "ChartDraftResponse",
@@ -11356,7 +11444,7 @@
               }
             ],
             "title": "Rows",
-            "description": "Long rows keyed by source id, each with `year` and `value`. A source with inline rows is drawn from them instead of being read."
+            "description": "Long rows keyed by source id, each with `year` and `value`. A source with inline rows is drawn from them instead of being read. At most 60000 rows in all."
           },
           "version": {
             "type": "integer",

@@ -16,8 +16,8 @@ TRACKING_ID = UUID("0197a000-0000-7000-8000-000000000001")
 
 
 def test_registry_covers_the_used_surface() -> None:
-    assert len(ops.OP_REGISTRY) == 36
-    assert len({(op.method, op.path_template) for op in ops.OP_REGISTRY.values()}) == 36
+    assert len(ops.OP_REGISTRY) == 38
+    assert len({(op.method, op.path_template) for op in ops.OP_REGISTRY.values()}) == 38
 
 
 def test_build_register_resources_dumps_set_fields_only() -> None:
@@ -513,3 +513,15 @@ def test_unparseable_timestamp_is_reported_by_pydantic_through_a_contract_error(
         ops.parse_get_book(response)
     assert isinstance(excinfo.value.__cause__, PydanticValidationError)
     assert "created_at" in str(excinfo.value)
+
+
+def test_a_chart_draft_sends_the_bundle_as_given() -> None:
+    bundle = {"version": 1, "spec": {}, "sources": [{"id": "a", "resource": "r"}], "rows": {}}
+    created = ops.build_create_chart_draft(bundle)
+    assert (created.method, created.path, created.json_body) == (
+        "POST",
+        "/v1/explorer/charts/preview",
+        bundle,
+    )
+    replaced = ops.build_replace_chart_draft("d/1", bundle)
+    assert (replaced.method, replaced.path) == ("PUT", "/v1/explorer/charts/preview/d%2F1")

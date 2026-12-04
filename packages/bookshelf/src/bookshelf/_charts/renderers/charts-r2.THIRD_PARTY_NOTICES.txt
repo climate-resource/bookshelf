@@ -1,4 +1,4 @@
-Third-party software in charts-r1.html
+Third-party software in charts-r2.html
 
 @base-ui/react 1.9.0
 License: MIT
