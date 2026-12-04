@@ -42,7 +42,9 @@ _DATA_HELP = (
     "A same-Book source's file as NAME=PATH (CSV or parquet), read as a timeseries. Repeatable."
 )
 _VOLUME_HELP = (
-    "The volume same-Book rows name as their source. Defaults to the recorded bundle's, else blank."
+    "The volume same-Book rows name as their source. Defaults to the recorded bundle's, else blank. "
+    "Only values and --local use it: a draft posted to Bookshelf names same-Book rows' Book 'draft' "
+    "and leaves their volume blank."
 )
 _BUNDLE_HELP = (
     "A recorded bundle whose entries feed same-Book sources. Defaults to ./bundle when it exists."
