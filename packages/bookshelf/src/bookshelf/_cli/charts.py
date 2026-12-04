@@ -141,11 +141,15 @@ _SIGN_IN = (
 )
 
 
-def _draft_body(chart: Path, sources: _Sources) -> dict[str, Any]:
+def _load(chart: Path) -> dict[str, Any]:
     try:
-        master = load_chart(chart)
+        return load_chart(chart)
     except OSError as exc:
         raise CliError(f"cannot read {chart}: {exc}", exit_code=EXIT_USAGE) from exc
+
+
+def _draft_body(chart: Path, sources: _Sources) -> dict[str, Any]:
+    master = _load(chart)
     return draft_body(master, sources.for_chart(master).drawn(master))
 
 
@@ -263,10 +267,7 @@ def values(
       inside the window, which is the publish's answer for a file with a column per year.
     """
     with _chart_errors(), _Sources(data, bundle_dir, volume) as sources:
-        try:
-            master = load_chart(chart)
-        except OSError as exc:
-            raise CliError(f"cannot read {chart}: {exc}", exit_code=EXIT_USAGE) from exc
+        master = _load(chart)
         frame = sources.values(master)
         out.mkdir(parents=True, exist_ok=True)
         written = {
