@@ -411,7 +411,7 @@ Options:
 - `--watch`: Post again whenever the file changes.
 - `--data <str>`: A same-Book source's file as NAME=PATH (CSV or parquet), read as a timeseries. Repeatable.
 - `--bundle <path>`: A recorded bundle whose entries feed same-Book sources. Defaults to ./bundle when it exists.
-- `--volume <str>`: The volume same-Book rows name as their source. Defaults to the recorded bundle's, else blank.
+- `--volume <str>`: The volume same-Book rows name as their source. Defaults to the recorded bundle's, else blank. Only values and --local use it: a draft posted to Bookshelf names same-Book rows' Book 'draft' and leaves their volume blank.
 - `--local`: Serve the page from this machine, without Bookshelf or a login.
 - `--port <int>`: Port --local serves on. 0 picks a free one.  \[default: 0]
 - `--open / --no-open`: Open the page in the default browser.  \[default: open]
@@ -445,7 +445,7 @@ Options:
 - `--out <path>`: Directory to write into.  \[default: .]
 - `--data <str>`: A same-Book source's file as NAME=PATH (CSV or parquet), read as a timeseries. Repeatable.
 - `--bundle <path>`: A recorded bundle whose entries feed same-Book sources. Defaults to ./bundle when it exists.
-- `--volume <str>`: The volume same-Book rows name as their source. Defaults to the recorded bundle's, else blank.
+- `--volume <str>`: The volume same-Book rows name as their source. Defaults to the recorded bundle's, else blank. Only values and --local use it: a draft posted to Bookshelf names same-Book rows' Book 'draft' and leaves their volume blank.
 - `--json`: Emit the summary as JSON.
 
 ### `bookshelf volume`
