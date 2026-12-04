@@ -412,13 +412,11 @@ def read_source_rows(
     return frame, read_count
 
 
-def derive_values(
-    master: Mapping[str, Any],
-    readers: Mapping[str, Reader],
-    origins: Mapping[str, Mapping[str, str]],
-) -> pd.DataFrame:
-    """A chart's values, from each source's reader and origin, keyed by source id."""
-    parts = []
+def drawn_sources(
+    master: Mapping[str, Any], readers: Mapping[str, Reader]
+) -> dict[str, pd.DataFrame]:
+    """Each source's rows as the chart draws them, before the origin columns, keyed by source id."""
+    frames = {}
     total = 0
     for source in master["sources"]:
         spec = spec_of(master, source)
@@ -435,7 +433,20 @@ def derive_values(
             raise ChartValuesError(f"Source '{source['id']}': {err}") from err
         frame = drawn(frame, drawn_fields(master, source["id"]), selects(master))
         total += read_count
-        parts.append(SourceRows(origin=origins[source["id"]], frame=frame))
+        frames[source["id"]] = frame
+    return frames
+
+
+def derive_values(
+    master: Mapping[str, Any],
+    readers: Mapping[str, Reader],
+    origins: Mapping[str, Mapping[str, str]],
+) -> pd.DataFrame:
+    """A chart's values, from each source's reader and origin, keyed by source id."""
+    parts = [
+        SourceRows(origin=origins[source_id], frame=frame)
+        for source_id, frame in drawn_sources(master, readers).items()
+    ]
     return values_frame(parts, x=LONG_X, y=LONG_Y)
 
 
@@ -475,6 +486,7 @@ __all__ = [
     "SourceRows",
     "derive_values",
     "drawn",
+    "drawn_sources",
     "drawn_fields",
     "selects",
     "spec_of",

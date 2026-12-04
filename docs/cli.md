@@ -375,7 +375,7 @@ Options:
 
 ### `bookshelf charts`
 
-Preview and render chart bundles before they are published.
+Preview chart bundles and write their values before they are published.
 
 ```console
 $ bookshelf charts [OPTIONS] COMMAND [ARGS]...
@@ -383,10 +383,20 @@ $ bookshelf charts [OPTIONS] COMMAND [ARGS]...
 
 ### `bookshelf charts preview`
 
-Serve a local page that draws the chart, opened in your own browser.
+Post the chart and its rows to Bookshelf as a preview draft, and open its page in your browser.
 
-Prints the page's address, and serves it until interrupted.
-Errors in the bundle or its sources show on the page, over the last good drawing.
+The page draws every image the publish would make, with the renderer the platform would use,
+and lists the schema problems and the plotted values.
+Prints the page's address.
+The draft holds the chart's rows, so only members of your organisation can open it,
+signed in to Bookshelf in the browser.
+It expires after 7 days.
+
+--watch posts again whenever the file changes, under the same address, and the open page follows.
+An error in the bundle or its sources is printed, and the next change is posted.
+
+--local instead serves a page from this machine until interrupted, for work without a network or a login.
+It draws one image at the window's width, with the renderer this bookshelf carries.
 
 ```console
 $ bookshelf charts preview [OPTIONS] {chart}
@@ -398,19 +408,20 @@ Arguments:
 
 Options:
 
-- `--watch`: Redraw whenever the file changes.
+- `--watch`: Post again whenever the file changes.
 - `--data <str>`: A same-Book source's file as NAME=PATH (CSV or parquet), read as a timeseries. Repeatable.
 - `--bundle <path>`: A recorded bundle whose entries feed same-Book sources. Defaults to ./bundle when it exists.
 - `--volume <str>`: The volume same-Book rows name as their source. Defaults to the recorded bundle's, else blank.
-- `--port <int>`: Port to serve on. 0 picks a free one.  \[default: 0]
+- `--local`: Serve the page from this machine, without Bookshelf or a login.
+- `--port <int>`: Port --local serves on. 0 picks a free one.  \[default: 0]
 - `--open / --no-open`: Open the page in the default browser.  \[default: open]
+- `--json`: Emit each posted draft as a JSON line. Not with --local.
 
-### `bookshelf charts render`
+### `bookshelf charts values`
 
-Write the values the chart's publish would write, and draw it as a PNG.
+Write the values the chart's publish would write.
 
 The values go to CHART.values.csv and CHART.values.parquet, named after the bundle file.
-The PNG goes to CHART.png, and needs the charts extra and Chromium.
 
 Where the local values can differ from the publish's:
 
@@ -422,7 +433,7 @@ Where the local values can differ from the publish's:
   inside the window, which is the publish's answer for a file with a column per year.
 
 ```console
-$ bookshelf charts render [OPTIONS] {chart}
+$ bookshelf charts values [OPTIONS] {chart}
 ```
 
 Arguments:
@@ -435,8 +446,6 @@ Options:
 - `--data <str>`: A same-Book source's file as NAME=PATH (CSV or parquet), read as a timeseries. Repeatable.
 - `--bundle <path>`: A recorded bundle whose entries feed same-Book sources. Defaults to ./bundle when it exists.
 - `--volume <str>`: The volume same-Book rows name as their source. Defaults to the recorded bundle's, else blank.
-- `--width <int range>`: Image width in CSS pixels.  \[default: 1200; 320&lt;=x&lt;=4000]
-- `--image / --no-image`: Draw the PNG, or write the values only.  \[default: image]
 - `--json`: Emit the summary as JSON.
 
 ### `bookshelf volume`

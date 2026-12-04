@@ -43,8 +43,6 @@ bookshelf = "bookshelf._cli:main"
 [project.optional-dependencies]
 scmrun = ["scmdata>=0.18"]
 figures = ["matplotlib>=3.10", "seaborn>=0.13"]
-# The Playwright the vendored chart renderer's manifest pins, which draws chart images in Chromium.
-charts = ["playwright==1.63.0"]
 publish = [
     "gitpython>=3.1",
     "nbconvert>=7.3",
@@ -66,7 +64,6 @@ testpaths = ["tests"]
 markers = [
     "integration: needs a live Bookshelf deployment, selected by BOOKSHELF_URL",
     "locked: compares output that only the locked dependency versions reproduce",
-    "chromium: draws in a real Chromium, deselected unless named with -m chromium",
 ]
 
 [tool.ruff]

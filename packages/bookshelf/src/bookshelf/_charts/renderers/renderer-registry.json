@@ -10,6 +10,17 @@
         "colorScheme": "light",
         "reducedMotion": "reduce"
       }
+    },
+    {
+      "id": "charts-r2",
+      "draws": { "chart": [1, 2], "figure": [1, 2] },
+      "settings": {
+        "scale": 2,
+        "locale": "en-US",
+        "timeZone": "UTC",
+        "colorScheme": "light",
+        "reducedMotion": "reduce"
+      }
     }
   ],
   "admits": { "chart": [1, 2], "figure": [1, 2] }

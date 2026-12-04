@@ -248,7 +248,7 @@ class DraftBook(Describable):
         ``data`` records a timeseries beside the chart as ``{name}-data``,
         and the chart must name it as a source.
         When the Book is published, the platform writes the rows the chart draws as ``{name}.values``.
-        Run ``bookshelf charts preview`` or ``bookshelf charts render`` to see it first.
+        Run ``bookshelf charts preview`` to see it first, or ``bookshelf charts values`` for its values.
         """
         return self.write(
             name,

@@ -204,6 +204,12 @@ class ChartCheckResponse(BaseModel):
 class ChartDraftCreated(BaseModel):
     id: Annotated[str, Field(description="Draft id", title="Id")]
     url: Annotated[str, Field(description="Frontend path that renders the draft", title="Url")]
+    revision: Annotated[
+        int,
+        Field(
+            description="Counts the bundles posted under this id, starting at 1", title="Revision"
+        ),
+    ]
     expires_at: Annotated[
         str, Field(description="When the draft stops being readable", title="Expires At")
     ]
@@ -3577,7 +3583,7 @@ class ChartBundle(BaseModel):
     rows: Annotated[
         dict[str, list[dict[str, Any]]] | None,
         Field(
-            description="Long rows keyed by source id, each with `year` and `value`. A source with inline rows is drawn from them instead of being read.",
+            description="Long rows keyed by source id, each with `year` and `value`. A source with inline rows is drawn from them instead of being read. At most 60000 rows in all.",
             title="Rows",
         ),
     ] = None
@@ -3662,7 +3668,7 @@ class FigureBundle(BaseModel):
     rows: Annotated[
         dict[str, list[dict[str, Any]]] | None,
         Field(
-            description="Long rows keyed by source id, each with `year` and `value`. A source with inline rows is drawn from them instead of being read.",
+            description="Long rows keyed by source id, each with `year` and `value`. A source with inline rows is drawn from them instead of being read. At most 60000 rows in all.",
             title="Rows",
         ),
     ] = None
@@ -4070,6 +4076,12 @@ class BundleReplayResponse(BaseModel):
 class ChartDraftResponse(BaseModel):
     id: Annotated[str, Field(description="Draft id", title="Id")]
     bundle: Annotated[ChartBundle | FigureBundle, Field(title="Bundle")]
+    revision: Annotated[
+        int,
+        Field(
+            description="Counts the bundles posted under this id, starting at 1", title="Revision"
+        ),
+    ]
     expires_at: Annotated[
         str, Field(description="When the draft stops being readable", title="Expires At")
     ]

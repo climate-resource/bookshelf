@@ -1,8 +1,7 @@
-"""``bookshelf charts``: preview and render a chart bundle before it is published.
+"""``bookshelf charts``: preview a chart bundle and write its values before it is published.
 
-Both commands read the chart's sources with the caller's own credential and derive the values its publish would write.
-``preview`` draws in the user's browser and needs no extra.
-``render`` draws a PNG in Chromium, which needs the ``charts`` extra and ``playwright install chromium``.
+Both commands read the chart's sources with the caller's own credential and derive the rows its publish would.
+``preview`` posts the chart with its rows to Bookshelf, whose page draws it in the user's own browser.
 """
 
 import contextlib
@@ -14,18 +13,12 @@ from typing import Any
 import typer
 
 from bookshelf._charts.bundle import ChartBundleError, load_chart, same_book_resources
+from bookshelf._charts.draft import ChartDraft, changes, draft_body, page_url
 from bookshelf._charts.local import LocalSource
 from bookshelf._charts.preview import ChartPayload, newest_renderer, serve
-from bookshelf._charts.renderer import (
-    ChartsExtraMissingError,
-    choose_renderer,
-    describe,
-    draw_png,
-    manifest,
-    playwright_version,
-)
+from bookshelf._charts.renderer import describe
 from bookshelf._charts.sources import ChartSources, PinnedReads
-from bookshelf._charts.values import ChartValuesError, values_parquet, values_rows
+from bookshelf._charts.values import ChartValuesError, values_parquet
 from bookshelf._cli._runtime import (
     EXIT_INVALID_BUNDLE,
     EXIT_USAGE,
@@ -34,13 +27,17 @@ from bookshelf._cli._runtime import (
     command_errors,
     command_group,
     emit,
+    emit_json,
     emit_payload,
     note,
 )
+from bookshelf._core import errors
 from bookshelf._facade import Bookshelf
 from bookshelf.publisher.bundle import Bundle, InvalidBundleError
 
-charts_app = command_group("Preview and render chart bundles before they are published.")
+charts_app = command_group(
+    "Preview chart bundles and write their values before they are published."
+)
 
 _DATA_HELP = (
     "A same-Book source's file as NAME=PATH (CSV or parquet), read as a timeseries. Repeatable."
@@ -100,7 +97,15 @@ class _Sources:
         self._bundle_dir = bundle_dir
         self._volume = volume
         self._stack = contextlib.ExitStack()
+        self._shelf: Bookshelf | None = None
         self._pinned: PinnedReads | None = None
+
+    @property
+    def shelf(self) -> Bookshelf:
+        """The deployment, opened on first use."""
+        if self._shelf is None:
+            self._shelf = self._stack.enter_context(Bookshelf(base_url()))
+        return self._shelf
 
     def __enter__(self) -> "_Sources":
         return self
@@ -114,7 +119,7 @@ class _Sources:
         siblings, volume = _recorded(self._bundle_dir, same_book_resources(master) - set(given))
         siblings.update(given)
         if self._pinned is None and any("volume" in source for source in master["sources"]):
-            self._pinned = PinnedReads(self._stack.enter_context(Bookshelf(base_url())))
+            self._pinned = PinnedReads(self.shelf)
         return ChartSources(siblings, pinned=self._pinned, volume=self._volume or volume)
 
     def values(self, master: Mapping[str, Any]) -> Any:  # noqa: ANN401
@@ -130,69 +135,123 @@ def _chart_errors() -> Iterator[None]:
             raise CliError(str(exc), exit_code=EXIT_INVALID_BUNDLE) from exc
 
 
-def _note_renderer(renderer: str) -> None:
-    note(describe(renderer))
-    installed = playwright_version()
-    pinned = manifest(renderer)["chromium"]["playwright"]
-    if installed is not None and installed != pinned:
-        note(
-            f"Warning: Playwright {installed} is installed, and the renderer was pinned with {pinned}, "
-            "so the image may differ from the platform's."
-        )
+_SIGN_IN = (
+    "The draft holds the chart's rows, so only members of your organisation can open it. "
+    "Sign in to Bookshelf in the browser to see it. It expires on {expires}."
+)
+
+
+def _draft_body(chart: Path, sources: _Sources) -> dict[str, Any]:
+    try:
+        master = load_chart(chart)
+    except OSError as exc:
+        raise CliError(f"cannot read {chart}: {exc}", exit_code=EXIT_USAGE) from exc
+    return draft_body(master, sources.for_chart(master).drawn(master))
+
+
+def _preview_on_bookshelf(
+    chart: Path, sources: _Sources, *, watch: bool, open_browser: bool, json_output: bool
+) -> None:
+    draft = ChartDraft(sources.shelf._client)
+    for _ in changes(chart) if watch else [None]:
+        try:
+            created, new = draft.send(_draft_body(chart, sources))
+        except (ChartBundleError, ChartValuesError, CliError, errors.BookshelfError) as exc:
+            if not watch:
+                raise
+            note(f"Error: {exc}")
+            note("Waiting for the next change.")
+            continue
+        url = page_url(base_url(), created)
+        for problem in created.problems or []:
+            note(f"Warning: the spec breaks its schema at {problem}")
+        if json_output:
+            emit_json({**created.model_dump(mode="json"), "page": url})
+        elif new:
+            emit(url)
+        if new:
+            note(_SIGN_IN.format(expires=created.expires_at))
+            if open_browser:
+                webbrowser.open(url)
+        else:
+            note(f"Posted revision {created.revision}.")
+
+
+def _preview_locally(
+    chart: Path, sources: _Sources, *, watch: bool, port: int, open_browser: bool
+) -> None:
+    payload = ChartPayload(chart, sources.values, watch=watch)
+    note(describe(newest_renderer()))
+    server = serve(payload, port=port)
+    url = server.url
+    emit(url)
+    if open_browser:
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    finally:
+        server.server_close()
 
 
 @charts_app.command("preview")
 def preview(
     chart: Path = typer.Argument(..., help="The chart bundle JSON file."),
-    watch: bool = typer.Option(False, "--watch", help="Redraw whenever the file changes."),
+    watch: bool = typer.Option(False, "--watch", help="Post again whenever the file changes."),
     data: list[str] = typer.Option([], "--data", help=_DATA_HELP),
     bundle_dir: Path | None = typer.Option(None, "--bundle", help=_BUNDLE_HELP),
     volume: str | None = typer.Option(None, "--volume", help=_VOLUME_HELP),
-    port: int = typer.Option(0, "--port", help="Port to serve on. 0 picks a free one."),
+    local: bool = typer.Option(
+        False, "--local", help="Serve the page from this machine, without Bookshelf or a login."
+    ),
+    port: int = typer.Option(0, "--port", help="Port --local serves on. 0 picks a free one."),
     open_browser: bool = typer.Option(
         True, "--open/--no-open", help="Open the page in the default browser."
     ),
+    json_output: bool = typer.Option(
+        False, "--json", help="Emit each posted draft as a JSON line. Not with --local."
+    ),
 ) -> None:
-    """Serve a local page that draws the chart, opened in your own browser.
+    """Post the chart and its rows to Bookshelf as a preview draft, and open its page in your browser.
 
-    Prints the page's address, and serves it until interrupted.
-    Errors in the bundle or its sources show on the page, over the last good drawing.
+    The page draws every image the publish would make, with the renderer the platform would use,
+    and lists the schema problems and the plotted values.
+    Prints the page's address.
+    The draft holds the chart's rows, so only members of your organisation can open it,
+    signed in to Bookshelf in the browser.
+    It expires after 7 days.
+
+    --watch posts again whenever the file changes, under the same address, and the open page follows.
+    An error in the bundle or its sources is printed, and the next change is posted.
+
+    --local instead serves a page from this machine until interrupted, for work without a network or a login.
+    It draws one image at the window's width, with the renderer this bookshelf carries.
     """
     with _chart_errors(), _Sources(data, bundle_dir, volume) as sources:
-        payload = ChartPayload(chart, sources.values, watch=watch)
-        _note_renderer(newest_renderer())
-        server = serve(payload, port=port)
-        url = server.url
-        emit(url)
-        if open_browser:
-            webbrowser.open(url)
+        if local and json_output:
+            raise CliError("--json does not apply with --local", exit_code=EXIT_USAGE)
         try:
-            server.serve_forever()
+            if local:
+                _preview_locally(chart, sources, watch=watch, port=port, open_browser=open_browser)
+            else:
+                _preview_on_bookshelf(
+                    chart, sources, watch=watch, open_browser=open_browser, json_output=json_output
+                )
         except KeyboardInterrupt:
             pass
-        finally:
-            server.server_close()
 
 
-@charts_app.command("render")
-def render(
+@charts_app.command("values")
+def values(
     chart: Path = typer.Argument(..., help="The chart bundle JSON file."),
     out: Path = typer.Option(Path("."), "--out", help="Directory to write into."),
     data: list[str] = typer.Option([], "--data", help=_DATA_HELP),
     bundle_dir: Path | None = typer.Option(None, "--bundle", help=_BUNDLE_HELP),
     volume: str | None = typer.Option(None, "--volume", help=_VOLUME_HELP),
-    width: int = typer.Option(
-        1200, "--width", min=320, max=4000, help="Image width in CSS pixels."
-    ),
-    image: bool = typer.Option(
-        True, "--image/--no-image", help="Draw the PNG, or write the values only."
-    ),
     json_output: bool = typer.Option(False, "--json", help="Emit the summary as JSON."),
 ) -> None:
-    """Write the values the chart's publish would write, and draw it as a PNG.
+    """Write the values the chart's publish would write.
 
     The values go to CHART.values.csv and CHART.values.parquet, named after the bundle file.
-    The PNG goes to CHART.png, and needs the charts extra and Chromium.
 
     Where the local values can differ from the publish's:
 
@@ -208,10 +267,6 @@ def render(
             master = load_chart(chart)
         except OSError as exc:
             raise CliError(f"cannot read {chart}: {exc}", exit_code=EXIT_USAGE) from exc
-        try:
-            renderer = choose_renderer(master)
-        except ValueError as exc:
-            raise CliError(str(exc), exit_code=EXIT_INVALID_BUNDLE) from exc
         frame = sources.values(master)
         out.mkdir(parents=True, exist_ok=True)
         written = {
@@ -220,28 +275,5 @@ def render(
         }
         frame.to_csv(written["values_csv"], index=False)
         written["values_parquet"].write_bytes(values_parquet(frame))
-        summary: dict[str, Any] = {
-            "renderer": renderer,
-            "rows": len(frame),
-            **{key: str(path) for key, path in written.items()},
-        }
-        if image:
-            _note_renderer(renderer)
-            try:
-                result = draw_png(master, values_rows(frame), renderer=renderer, width=width)
-            except ChartsExtraMissingError as exc:
-                emit_payload(summary, json_output=json_output)
-                raise CliError(str(exc), exit_code=EXIT_USAGE) from exc
-            for warning in result.warnings:
-                note(f"Warning: {warning}")
-            if result.png is None:
-                emit_payload(summary, json_output=json_output)
-                problems = "; ".join([result.reason or result.status, *result.errors])
-                raise CliError(
-                    f"the renderer did not draw the chart: {problems}",
-                    exit_code=EXIT_INVALID_BUNDLE,
-                )
-            png = out / f"{chart.stem}.png"
-            png.write_bytes(result.png)
-            summary["png"] = str(png)
+        summary = {"rows": len(frame), **{key: str(path) for key, path in written.items()}}
         emit_payload(summary, json_output=json_output)

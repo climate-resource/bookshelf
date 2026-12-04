@@ -16,7 +16,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from bookshelf._charts.local import LocalSource, arrow_frame, read_local
-from bookshelf._charts.values import LONG_X, ChartValuesError, Reader, derive_values
+from bookshelf._charts.values import LONG_X, ChartValuesError, Reader, derive_values, drawn_sources
 from bookshelf._consume.selection import in_list_value
 from bookshelf._core import errors
 
@@ -177,6 +177,10 @@ class ChartSources:
                 "source_panel": source.get("panel", ""),
             }
         return origins
+
+    def drawn(self, master: Mapping[str, Any]) -> dict[str, pd.DataFrame]:
+        """Each source's rows as the chart draws them, keyed by source id."""
+        return drawn_sources(master, self.readers(master))
 
     def values(self, master: Mapping[str, Any]) -> pd.DataFrame:
         """The chart's values, as its publish would write them."""
