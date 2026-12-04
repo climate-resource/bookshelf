@@ -166,17 +166,17 @@ API_URL = "https://bookshelf.test"
 class _Drafts:
     """The platform's preview draft routes, remembering what each request carried."""
 
-    def __init__(self, *, problems: list[str] | None = None, expired: bool = False) -> None:
+    def __init__(self, *, problems: list[str] | None = None, refusal: int | None = None) -> None:
         self.requests: list[tuple[str, str, dict[str, Any]]] = []
         self.problems = problems or []
-        self.expired = expired
+        self.refusal = refusal
         self.revision = 0
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         self.requests.append((request.method, request.url.path, body))
-        if request.method == "PUT" and self.expired:
-            return httpx.Response(404, json={"title": "Not Found", "status": 404})
+        if request.method == "PUT" and self.refusal is not None:
+            return httpx.Response(self.refusal, json={"title": "Refused", "status": self.refusal})
         self.revision = 1 if request.method == "POST" else self.revision + 1
         draft_id = "d1" if request.method == "PUT" else f"d{len(self.requests)}"
         return httpx.Response(
@@ -325,10 +325,15 @@ def test_watch_outlives_a_save_that_breaks_the_spec(
     assert [method for method, _, _ in drafts.requests] == ["POST", "PUT"]
 
 
-def test_watch_posts_a_new_draft_when_the_old_one_expired(
-    chart: Path, drafts: _Drafts, opened: list[str], monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("refusal", [404, 403], ids=["expired", "posted by another sign-in"])
+def test_watch_posts_a_new_draft_when_the_old_one_cannot_be_replaced(
+    chart: Path,
+    drafts: _Drafts,
+    opened: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    refusal: int,
 ) -> None:
-    drafts.expired = True
+    drafts.refusal = refusal
     _watch(chart, monkeypatch, [{**CHART, "spec": {**CHART["spec"], "title": "Later"}}])
 
     code, stdout, stderr = _preview(

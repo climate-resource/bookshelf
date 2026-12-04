@@ -33,13 +33,13 @@ def draft_body(master: Mapping[str, Any], frames: Mapping[str, pd.DataFrame]) ->
     ChartValuesError
         The rows are more than a draft holds.
     """
-    rows = {source_id: values_rows(frame) for source_id, frame in frames.items()}
-    count = sum(len(source_rows) for source_rows in rows.values())
+    count = sum(len(frame) for frame in frames.values())
     if count > MAX_DRAFT_ROWS:
         raise ChartValuesError(
             f"The chart draws {count} rows, and a preview holds at most {MAX_DRAFT_ROWS}. "
             "Narrow its sources' filters, years or topN."
         )
+    rows = {source_id: values_rows(frame) for source_id, frame in frames.items()}
     body = {**master, "rows": rows}
     size = len(
         json.dumps(body, allow_nan=False, ensure_ascii=False, separators=(",", ":")).encode()
