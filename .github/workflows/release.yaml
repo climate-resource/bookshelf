@@ -2,7 +2,17 @@ name: Release
 
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', 'bookshelf-grids-v*']
+  # A manual run is a dry run: it builds the package and uploads the dists without a release.
+  workflow_dispatch:
+    inputs:
+      package:
+        type: choice
+        description: The package to build
+        options:
+          - bookshelf
+          - bookshelf-grids
+        required: true
 
 defaults:
   run:
@@ -18,28 +28,66 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup
-      - name: Add version to environment
+      - name: Select the package
+        env:
+          INPUT_PACKAGE: ${{ github.event.inputs.package }}
         run: |
-          PROJECT_VERSION=`sed -ne 's/^version = "\([0-9\.abrc]*\)"/\1/p' pyproject.toml`
-          echo "PROJECT_VERSION=$PROJECT_VERSION" >> $GITHUB_ENV
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            if [[ "$GITHUB_REF_NAME" == bookshelf-grids-v* ]]; then
+              PACKAGE=bookshelf-grids
+            else
+              PACKAGE=bookshelf
+            fi
+          else
+            PACKAGE="$INPUT_PACKAGE"
+          fi
+          source scripts/release-package.sh "$PACKAGE"
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "$TAG_PREFIX$PROJECT_VERSION" ]]; then
+            echo "Tag $GITHUB_REF_NAME does not match $PACKAGE $PROJECT_VERSION"
+            exit 1
+          fi
+          {
+            echo "PACKAGE=$PACKAGE"
+            echo "PROJECT_VERSION=$PROJECT_VERSION"
+            echo "TAG_PREFIX=$TAG_PREFIX"
+            echo "DIST_NAME=$DIST_NAME"
+            echo "CHANGELOG=$CHANGELOG"
+          } >> "$GITHUB_ENV"
       - name: Build package for PyPI
         run: |
-          uv build --package bookshelf -o dist
+          uv build --package "$PACKAGE" -o dist
+          ls dist
+          # Only the selected package's sdist and wheel, so a release never carries another package.
+          test "$(ls dist | sort)" == "$(printf '%s\n' \
+            "$DIST_NAME-$PROJECT_VERSION-py3-none-any.whl" "$DIST_NAME-$PROJECT_VERSION.tar.gz")"
+      - name: Upload the dry run's dists
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ env.PACKAGE }}
+          path: dist/
       - name: Generate Release Notes
+        if: github.ref_type == 'tag'
         run: |
           echo "## Changelog" > ".github/release_template.md"
           echo "" >> ".github/release_template.md"
-          uv run python scripts/changelog-to-release-template.py >> ".github/release_template.md"
+          uv run python scripts/changelog-to-release-template.py \
+            --changelog "$CHANGELOG" --heading "## $PACKAGE " >> ".github/release_template.md"
           echo "" >> ".github/release_template.md"
           echo "## Changes" >> ".github/release_template.md"
           echo "" >> ".github/release_template.md"
-          git log $(git describe --tags --abbrev=0 HEAD^)..HEAD --pretty='format:* %h %s' --no-merges >> ".github/release_template.md"
+          PREVIOUS=$(git describe --tags --abbrev=0 --match "$TAG_PREFIX[0-9]*" HEAD^ 2>/dev/null || true)
+          git log ${PREVIOUS:+$PREVIOUS..}HEAD --pretty='format:* %h %s' --no-merges \
+            -- $( [[ "$PACKAGE" == bookshelf ]] || echo "packages/$PACKAGE" ) >> ".github/release_template.md"
       - name: Create Release Draft
+        if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
           body_path: ".github/release_template.md"
           token: "${{ secrets.PERSONAL_ACCESS_TOKEN }}"
           draft: true
+          # The SDK's release stays the repository's latest.
+          make_latest: ${{ env.PACKAGE == 'bookshelf' }}
           files: |
-            dist/bookshelf-${{ env.PROJECT_VERSION }}-py3-none-any.whl
-            dist/bookshelf-${{ env.PROJECT_VERSION }}.tar.gz
+            dist/${{ env.DIST_NAME }}-${{ env.PROJECT_VERSION }}-py3-none-any.whl
+            dist/${{ env.DIST_NAME }}-${{ env.PROJECT_VERSION }}.tar.gz

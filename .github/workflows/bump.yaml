@@ -16,6 +16,14 @@ on:
           - beta
           - rc
         required: true
+      package:
+        type: choice
+        description: The workspace package to release
+        options:
+          - bookshelf
+          - bookshelf-grids
+        default: bookshelf
+        required: true
       update_changelog:
         type: boolean
         default: true
@@ -41,27 +49,44 @@ jobs:
       - name: Create bump and changelog
         env:
           UPDATE_CHANGELOG: ${{ github.event.inputs.update_changelog }}
+          PACKAGE: ${{ github.event.inputs.package }}
         run: |
           git config --global user.name "$GITHUB_ACTOR"
           git config --global user.email "$CI_COMMIT_EMAIL"
 
           BUMP_RULE="${{ github.event.inputs.bump_rule }}"
 
-          BASE_VERSION=$(uv version --short)
-          echo "Bumping from version $BASE_VERSION"
+          source scripts/release-package.sh "$PACKAGE"
 
-          # Bump the root project,
-          # then mirror the version to the SDK so they stay in lock-step.
-          uv version --frozen --bump "$BUMP_RULE"
-          NEW_VERSION=$(uv version --short)
-          uv version --frozen --package bookshelf "$NEW_VERSION"
+          # The SDK bumps the root project and mirrors it, so the two stay in lock-step.
+          # Any other package bumps alone, leaving the SDK's version and changelog untouched.
+          bump() {
+            if [[ "$PACKAGE" == "bookshelf" ]]; then
+              uv version --frozen "$@"
+              uv version --frozen --package bookshelf "$(uv version --short)"
+            else
+              uv version --frozen --package "$PACKAGE" "$@"
+            fi
+            NEW_VERSION=$(uv version --package "$PACKAGE" --short)
+          }
+
+          BASE_VERSION=$PROJECT_VERSION
+          # The SDK's bump commits keep their unlabelled messages.
+          LABEL=$([[ "$PACKAGE" == "bookshelf" ]] || echo "$PACKAGE ")
+          echo "Bumping $PACKAGE from version $BASE_VERSION"
+
+          bump --bump "$BUMP_RULE"
 
           echo "Bumping to version $NEW_VERSION"
 
           # Build CHANGELOG. A pre-release never consumes the fragments, whatever the
           # input says, because they describe the release they are leading up to.
           if [[ "${UPDATE_CHANGELOG}" == "true" && ! "$NEW_VERSION" =~ ([abrc]+) ]]; then
-            uv run towncrier build --yes --version v$NEW_VERSION
+            if [[ "$PACKAGE" == "bookshelf" ]]; then
+              uv run towncrier build --yes --version v$NEW_VERSION
+            else
+              uv run towncrier build --yes --version $NEW_VERSION "${TOWNCRIER_ARGS[@]}"
+            fi
           else
             echo "Skipping changelog update"
           fi
@@ -69,8 +94,8 @@ jobs:
           uv lock
 
           # Commit, tag and push
-          git commit -a -m "bump: version $BASE_VERSION -> $NEW_VERSION"
-          git tag v$NEW_VERSION
+          git commit -a -m "bump: ${LABEL}version $BASE_VERSION -> $NEW_VERSION"
+          git tag "$TAG_PREFIX$NEW_VERSION"
           git push && git push --tags
 
           # Exit early if the version is a pre-release
@@ -81,14 +106,12 @@ jobs:
           BASE_VERSION=$NEW_VERSION
 
           # Bump to pre-release of next version
-          uv version --frozen --bump patch --bump alpha
-          NEW_VERSION=$(uv version --short)
-          uv version --frozen --package bookshelf "$NEW_VERSION"
+          bump --bump patch --bump alpha
           uv lock
 
           echo "Bumping version $BASE_VERSION > $NEW_VERSION"
 
           # Commit and push
           # Skip pre-commit to avoid pixi install throwing weird errors
-          git commit -n -a -m "bump(pre-release): version $BASE_VERSION > $NEW_VERSION"
+          git commit -n -a -m "bump(pre-release): ${LABEL}version $BASE_VERSION > $NEW_VERSION"
           git push

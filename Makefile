@@ -32,6 +32,7 @@ help:  ## print short description of each target
 checks:  ## run all the linting checks of the codebase
 	uv run pre-commit run --all-files
 	(cd packages/bookshelf && uv run --locked --all-extras --group test mypy src)
+	(cd packages/bookshelf-grids && uv run --locked mypy src)
 
 .PHONY: ruff-fixes
 ruff-fixes:  ## fix the code using ruff
@@ -58,8 +59,14 @@ parquet-compat-file:  ## write the reference parquet for PYARROW=<version> into 
 	cd packages/bookshelf && uv run --locked --all-extras --group test --with pyarrow==$(PYARROW) \
 		python -m tests._parquet_compat
 
+.PHONY: test-grids
+test-grids:  ## run the tests for the bookshelf-grids package
+	uv run --package bookshelf-grids --locked --group test \
+		pytest packages/bookshelf-grids \
+		-r a -v
+
 .PHONY: test
-test: test-sdk  ## run the tests
+test: test-sdk test-grids  ## run the tests
 
 .PHONY: cli-reference
 cli-reference:  ## regenerate the command reference in docs/cli.md
@@ -80,6 +87,7 @@ docs-serve: ## serve the docs locally
 .PHONY: changelog-draft
 changelog-draft:  ## compile a draft of the next changelog
 	uv run towncrier build --draft
+	uv run towncrier build --draft --dir packages/bookshelf-grids --config packages/bookshelf-grids/pyproject.toml
 
 .PHONY: licence-check
 licence-check:  ## Check that licences of the dependencies are suitable

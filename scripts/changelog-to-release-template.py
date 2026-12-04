@@ -1,21 +1,26 @@
 """
-Extract the changes from the latest version in our CHANGELOG
+Extract the changes from the latest version in a CHANGELOG
 
 These can then be used in our release template.
 """
 
+import argparse
 from pathlib import Path
 
 
 def main() -> None:
     """
-    Extract the latest version changes from our CHANGELOG
+    Extract the latest version changes from a CHANGELOG
 
     They are printed to stdout
     """
-    CHANGELOG = Path("docs") / "changelog.md"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--changelog", type=Path, default=Path("docs") / "changelog.md")
+    # The trailing space keeps "## bookshelf " from matching "## bookshelf-grids".
+    parser.add_argument("--heading", default="## bookshelf ")
+    args = parser.parse_args()
 
-    with open(CHANGELOG) as fh:
+    with open(args.changelog) as fh:
         changelog_raw = fh.read()
 
     check_for_next_version = False
@@ -29,14 +34,14 @@ def main() -> None:
             continue
 
         if not grab_notes:
-            if line.startswith("## bookshelf"):
+            if line.startswith(args.heading):
                 grab_notes = True
 
             continue
 
         # We are grabbing notes now
         # If we've reached the next version's notes, break
-        if line.startswith("## bookshelf"):
+        if line.startswith(args.heading):
             break
 
         latest_version_notes.append(line)
