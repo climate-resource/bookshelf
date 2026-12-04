@@ -1,6 +1,7 @@
 """A chart's preview draft body: the bundle with each source's drawn rows, within the platform's caps."""
 
 import math
+from decimal import Decimal
 
 import pandas as pd
 import pytest
@@ -54,3 +55,18 @@ def test_a_body_over_the_byte_cap_is_refused(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(draft, "MAX_DRAFT_BYTES", 100)
     with pytest.raises(ChartValuesError, match="at most 100"):
         draft_body(FIGURE, SOURCES.drawn(FIGURE))
+
+
+def test_temporal_and_decimal_cells_are_sent_as_json() -> None:
+    chart = {
+        "version": 1,
+        "spec": {"version": 2, "x": "year", "y": "value", "series": ["when", "amount"]},
+        "sources": [{"id": "a", "resource": "r"}],
+    }
+    frame = pd.DataFrame(
+        {"when": pd.to_datetime(["2020-01-02"]), "amount": [Decimal("1.5")], "2000": [1.0]}
+    )
+    body = draft_body(chart, ChartSources({"r": LocalSource(frame)}).drawn(chart))
+    assert body["rows"]["a"] == [
+        {"year": 2000, "value": 1.0, "when": "2020-01-02T00:00:00", "amount": 1.5}
+    ]
