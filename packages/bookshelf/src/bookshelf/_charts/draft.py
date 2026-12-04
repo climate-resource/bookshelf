@@ -4,12 +4,10 @@ The draft's page on Bookshelf draws the chart in the reader's own browser with t
 A draft with rows is readable only by members of the poster's organisation, and expires after 7 days.
 """
 
-import datetime as dt
 import json
 import time
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
-from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -27,15 +25,6 @@ MAX_DRAFT_BYTES = 16 * 1024 * 1024
 POLL_SECONDS = 0.5
 
 
-def _json_cell(value: object) -> object:
-    """A cell JSON can carry: a temporal value as ISO text and a decimal as a float."""
-    if isinstance(value, dt.date | dt.time):
-        return value.isoformat()
-    if isinstance(value, Decimal):
-        return float(value)
-    return value
-
-
 def draft_body(master: Mapping[str, Any], frames: Mapping[str, pd.DataFrame]) -> dict[str, Any]:
     """The chart bundle with each source's drawn rows under ``rows``, keyed by source id.
 
@@ -44,12 +33,7 @@ def draft_body(master: Mapping[str, Any], frames: Mapping[str, pd.DataFrame]) ->
     ChartValuesError
         The rows are more than a draft holds.
     """
-    rows = {
-        source_id: [
-            {key: _json_cell(value) for key, value in row.items()} for row in values_rows(frame)
-        ]
-        for source_id, frame in frames.items()
-    }
+    rows = {source_id: values_rows(frame) for source_id, frame in frames.items()}
     count = sum(len(source_rows) for source_rows in rows.values())
     if count > MAX_DRAFT_ROWS:
         raise ChartValuesError(

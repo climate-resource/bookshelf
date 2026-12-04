@@ -2,6 +2,7 @@
 
 import math
 from decimal import Decimal
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -57,16 +58,19 @@ def test_a_body_over_the_byte_cap_is_refused(monkeypatch: pytest.MonkeyPatch) ->
         draft_body(FIGURE, SOURCES.drawn(FIGURE))
 
 
-def test_temporal_and_decimal_cells_are_sent_as_json() -> None:
+def test_temporal_and_decimal_cells_are_sent_as_the_platform_writes_them(tmp_path: Path) -> None:
     chart = {
         "version": 1,
         "spec": {"version": 2, "x": "year", "y": "value", "series": ["when", "amount"]},
         "sources": [{"id": "a", "resource": "r"}],
     }
-    frame = pd.DataFrame(
+    path = tmp_path / "r.parquet"
+    pd.DataFrame(
         {"when": pd.to_datetime(["2020-01-02"]), "amount": [Decimal("1.5")], "2000": [1.0]}
-    )
-    body = draft_body(chart, ChartSources({"r": LocalSource(frame)}).drawn(chart))
+    ).to_parquet(path)
+
+    body = draft_body(chart, ChartSources({"r": LocalSource.from_path(path)}).drawn(chart))
+
     assert body["rows"]["a"] == [
-        {"year": 2000, "value": 1.0, "when": "2020-01-02T00:00:00", "amount": 1.5}
+        {"year": 2000, "value": 1.0, "when": "2020-01-02 00:00:00.000000", "amount": 1.5}
     ]

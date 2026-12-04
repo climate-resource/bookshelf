@@ -346,3 +346,28 @@ def test_preview_local_does_not_take_json(chart: Path) -> None:
     code, _, stderr = _preview(str(chart), "--local", "--json")
     assert code == EXIT_USAGE
     assert "--json" in stderr
+
+
+@pytest.mark.parametrize(
+    ("bundle", "message"),
+    [
+        ({**CHART, "spec": {"version": 2, "y": "value"}}, "must name its 'x' and 'y'"),
+        (
+            {
+                "version": 1,
+                "figure": {"version": 2, "panels": [{"id": "a", "spec": CHART["spec"]}]},
+                "sources": [{"id": "warming", "resource": "warming-data", "panel": "b"}],
+            },
+            "one of a",
+        ),
+    ],
+    ids=["a spec without x", "an unknown panel"],
+)
+def test_preview_refuses_a_bundle_it_cannot_draw(
+    chart: Path, drafts: _Drafts, bundle: dict[str, Any], message: str
+) -> None:
+    chart.write_text(json.dumps(bundle))
+    code, _, stderr = _preview(str(chart), "--data", "warming-data=warming-data.csv")
+    assert code == EXIT_INVALID_BUNDLE
+    assert message in stderr
+    assert drafts.requests == []

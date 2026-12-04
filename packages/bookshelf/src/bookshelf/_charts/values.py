@@ -10,6 +10,7 @@ import io
 import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any
 
 import pandas as pd
@@ -465,17 +466,22 @@ def values_rows(frame: pd.DataFrame) -> list[dict[str, Any]]:
 
     A null, a NaN and an infinity are all ``None``, since JSON has no spelling for the last two
     and a chart draws none of them.
+    A date or time is the platform's text for it, and a decimal is a float.
     """
-    columns = {str(name): cells(frame[name]) for name in frame.columns}
-    return [
-        {
-            name: None
-            if value is None or (isinstance(value, float) and not math.isfinite(value))
-            else value
-            for name, value in zip(columns, row)
-        }
-        for row in zip(*columns.values())
-    ]
+    columns = {
+        str(name): [_json_cell(value, _arrow_type(frame[name])) for value in cells(frame[name])]
+        for name in frame.columns
+    }
+    return [dict(zip(columns, row)) for row in zip(*columns.values())]
+
+
+def _json_cell(value: Any, arrow_type: pa.DataType | None) -> Any:  # noqa: ANN401
+    if value is None or (isinstance(value, float) and not math.isfinite(value)):
+        return None
+    if isinstance(value, Decimal):
+        return float(value)
+    temporal = _temporal_text(value, arrow_type)
+    return value if temporal is None else temporal
 
 
 __all__ = [
