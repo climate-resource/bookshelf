@@ -57,7 +57,9 @@ def draft_body(master: Mapping[str, Any], frames: Mapping[str, pd.DataFrame]) ->
             "Narrow its sources' filters, years or topN."
         )
     body = {**master, "rows": rows}
-    size = len(json.dumps(body, allow_nan=False, separators=(",", ":")).encode())
+    size = len(
+        json.dumps(body, allow_nan=False, ensure_ascii=False, separators=(",", ":")).encode()
+    )
     if size > MAX_DRAFT_BYTES:
         raise ChartValuesError(
             f"The chart and its rows take {size} bytes, and a preview holds at most {MAX_DRAFT_BYTES}"
@@ -75,12 +77,12 @@ class ChartDraft:
     def send(self, body: Mapping[str, Any]) -> tuple[models.ChartDraftCreated, bool]:
         """Post or replace the draft, returning the platform's answer and whether the id is new.
 
-        A draft that has expired is posted afresh under a new id.
+        A draft that has expired, or that another sign-in posted, is posted afresh under a new id.
         """
         if self.draft_id is not None:
             try:
                 return self.client.replace_chart_draft(self.draft_id, body), False
-            except errors.NotFoundError:
+            except (errors.NotFoundError, errors.ForbiddenError):
                 self.draft_id = None
         created = self.client.create_chart_draft(body)
         self.draft_id = created.id

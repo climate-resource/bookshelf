@@ -310,6 +310,21 @@ def test_watch_reports_a_broken_edit_and_posts_the_next_good_one(
     assert [method for method, _, _ in drafts.requests] == ["POST", "PUT"]
 
 
+def test_watch_outlives_a_save_that_breaks_the_spec(
+    chart: Path, drafts: _Drafts, opened: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    half_written = {**CHART, "spec": {"version": 2, "y": "value"}}
+    _watch(chart, monkeypatch, [half_written, CHART])
+
+    code, _, stderr = _preview(
+        str(chart), "--watch", "--no-open", "--data", "warming-data=warming-data.csv"
+    )
+
+    assert code == EXIT_OK, stderr
+    assert "Waiting for the next change." in stderr
+    assert [method for method, _, _ in drafts.requests] == ["POST", "PUT"]
+
+
 def test_watch_posts_a_new_draft_when_the_old_one_expired(
     chart: Path, drafts: _Drafts, opened: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:

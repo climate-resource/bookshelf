@@ -31,7 +31,6 @@ from bookshelf._cli._runtime import (
     emit_payload,
     note,
 )
-from bookshelf._core import errors
 from bookshelf._facade import Bookshelf
 from bookshelf.publisher.bundle import Bundle, InvalidBundleError
 
@@ -160,7 +159,8 @@ def _preview_on_bookshelf(
     for _ in changes(chart) if watch else [None]:
         try:
             created, new = draft.send(_draft_body(chart, sources))
-        except (ChartBundleError, ChartValuesError, CliError, errors.BookshelfError) as exc:
+        except Exception as exc:
+            # A half-written save can break the bundle in any way, so watching outlives it.
             if not watch:
                 raise
             note(f"Error: {exc}")
