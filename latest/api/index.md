@@ -11,7 +11,7 @@ Import every name from the top-level package, for example `from bookshelf import
 | [Resources](resources.md) | The bytes behind an entry, read as frames or files              |
 | [Errors](errors.md)       | The exceptions a caller can catch                               |
 | [Cache](cache.md)         | The local content cache that downloads read through             |
-| [Legacy (0.4)](legacy.md) | The deprecated 0.4 consumer API                                 |
+| [Auth](auth.md)           | A Bookshelf credential for other Climate Resource services      |
 
 ## What semver covers
 
@@ -43,8 +43,7 @@ The promised names in the `bookshelf` package are:
 
 Beyond the root package:
 
-- `bookshelf.auth`, every name in its `__all__`.
-- `bookshelf.legacy`, which stays until bookshelf 2.0 removes it.
+- `bookshelf.auth`: `default_auth`, `access_token`, `StaticToken` and `ClientCredentials`.
 
 `ResourceType`, `Visibility` and the other enumerated values are open.
 A value a newer platform adds arrives as a member of its own rather than an error,
@@ -75,5 +74,6 @@ That includes:
   It also covers the `Bookshelf` methods `activity`, `draft_book`, `register_external`, `register_file`,
   `create_volume`, `get_or_create_volume`, `update_volume`, `delete_volume`, `update_draft`, `discard_draft`
   and `replay_bundle`, some of which still return generated models.
+- The rest of `bookshelf.auth`, such as `ActionsOidcToken`, `RefreshTokenExchange` and `TokenProvider`.
 - `bookshelf.publisher`, which drives recording, replaying and publishing bundles, and its submodules.
   Its errors are the exception, because they are promised from the root package.

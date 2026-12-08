@@ -124,7 +124,7 @@ Options:
 - `--publisher <str>`: Publisher organisation.
 - `--licence, --license <str>`: SPDX licence identifier.
 - `--coverage-year <int>`: Year the volume's data must cover.
-- `--type <timeseries|geospatial|tabular|document|binary|figure>`: Resource type the volume contains.
+- `--type <timeseries|geospatial|tabular|document|binary|figure|gridded|chart>`: Resource type the volume contains.
 - `--deprecated / --no-deprecated`: Restrict to deprecated or to active volumes. Omitted means both.
 - `--limit <int range>`: Maximum results.  \[default: 20; 1&lt;=x&lt;=1000]
 - `--offset <int range>`: Results to skip.  \[default: 0; x>=0]
@@ -199,6 +199,7 @@ Arguments:
 Options:
 
 - `--dry-run`: Report what would be sent without sending it. Resolves no edition.
+- `--upload-workers <int range>`: Most files to upload at once.  \[default: 4; x>=1]
 - `--json`: Emit the summary as JSON.
 
 ### `bookshelf discard`
@@ -237,7 +238,7 @@ Arguments:
 
 Options:
 
-- `--type <timeseries|geospatial|tabular|document|binary|figure>`: Resource type the file registers under. Never inferred from the name.  \[required]
+- `--type <timeseries|geospatial|tabular|document|binary|figure|gridded|chart>`: Resource type the file registers under. Never inferred from the name.  \[required]
 - `--name <str>`: Resource name. Defaults to the file name, flattened.
 - `--description <str>`: What the file is.
 - `--tag <str>`: Catalogue tag. Repeatable.
@@ -344,7 +345,7 @@ $ bookshelf cache prune [OPTIONS]
 
 Options:
 
-- `--max-size-bytes <int range>`: Cap to prune the cache down to.  \[default: 5368709120; x>=0]
+- `--max-size-bytes <int range>`: Cap to prune the cache down to. Defaults to the configured cap.  \[x>=0]
 - `--json`: Emit the result as JSON.
 
 ### `bookshelf cache clear`
@@ -371,6 +372,81 @@ $ bookshelf cache path [OPTIONS]
 Options:
 
 - `--json`: Emit the path as JSON.
+
+### `bookshelf charts`
+
+Preview chart bundles and write their values before they are published.
+
+```console
+$ bookshelf charts [OPTIONS] COMMAND [ARGS]...
+```
+
+### `bookshelf charts preview`
+
+Post the chart and its rows to Bookshelf as a preview draft, and open its page in your browser.
+
+The page draws every image the publish would make, with the renderer the platform would use,
+and lists the schema problems and the plotted values.
+Prints the page's address.
+The draft holds the chart's rows, so only members of your organisation can open it,
+signed in to Bookshelf in the browser.
+It expires after 7 days.
+
+--watch posts again whenever the file changes, under the same address, and the open page follows.
+An error in the bundle or its sources is printed, and the next change is posted.
+
+--local instead serves a page from this machine until interrupted, for work without a network or a login.
+It draws one image at the window's width, with the renderer this bookshelf carries.
+
+```console
+$ bookshelf charts preview [OPTIONS] {chart}
+```
+
+Arguments:
+
+- `chart`: The chart bundle JSON file.  \[required]
+
+Options:
+
+- `--watch`: Post again whenever the file changes.
+- `--data <str>`: A same-Book source's file as NAME=PATH (CSV or parquet), read as a timeseries. Repeatable.
+- `--bundle <path>`: A recorded bundle whose entries feed same-Book sources. Defaults to ./bundle when it exists.
+- `--volume <str>`: The volume same-Book rows name as their source. Defaults to the recorded bundle's, else blank. Only values and --local use it: a draft posted to Bookshelf names same-Book rows' Book 'draft' and leaves their volume blank.
+- `--local`: Serve the page from this machine, without Bookshelf or a login.
+- `--port <int>`: Port --local serves on. 0 picks a free one.  \[default: 0]
+- `--open / --no-open`: Open the page in the default browser.  \[default: open]
+- `--json`: Emit each posted draft as a JSON line. Not with --local.
+
+### `bookshelf charts values`
+
+Write the values the chart's publish would write.
+
+The values go to CHART.values.csv and CHART.values.parquet, named after the bundle file.
+
+Where the local values can differ from the publish's:
+
+
+- A same-Book source's rows name their Book 'draft', since it has no edition until it is published,
+  and their volume is --volume, the recorded bundle's, or blank.
+- A pinned source's topN goes through the platform's long read, which caps it at 100000.
+- A pinned source that lists years in a filter and also sets a year window reads the years
+  inside the window, which is the publish's answer for a file with a column per year.
+
+```console
+$ bookshelf charts values [OPTIONS] {chart}
+```
+
+Arguments:
+
+- `chart`: The chart bundle JSON file.  \[required]
+
+Options:
+
+- `--out <path>`: Directory to write into.  \[default: .]
+- `--data <str>`: A same-Book source's file as NAME=PATH (CSV or parquet), read as a timeseries. Repeatable.
+- `--bundle <path>`: A recorded bundle whose entries feed same-Book sources. Defaults to ./bundle when it exists.
+- `--volume <str>`: The volume same-Book rows name as their source. Defaults to the recorded bundle's, else blank. Only values and --local use it: a draft posted to Bookshelf names same-Book rows' Book 'draft' and leaves their volume blank.
+- `--json`: Emit the summary as JSON.
 
 ### `bookshelf volume`
 
