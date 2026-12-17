@@ -12,6 +12,9 @@ and local cache management.
 - [Migrating from 0.4](https://climate-resource.github.io/bookshelf/latest/migrating/)
 - [Changelog](https://climate-resource.github.io/bookshelf/latest/changelog/)
 
+[Browse public climate datasets](https://bookshelf.climateresource.com.au/datasets)
+to find available releases, citations and licences.
+
 ## Installation
 
 Install the SDK from PyPI:
@@ -29,6 +32,28 @@ Install optional integrations as needed:
 ```bash
 uv add "bookshelf[scmrun,publish]"
 ```
+
+## Read country emissions from PRIMAP-hist
+
+The [PRIMAP-hist dataset](https://bookshelf.climateresource.com.au/datasets/primap-hist)
+provides historical greenhouse gas emissions by country, gas and sector.
+This example reads Australian emissions for 2020 to 2025 without signing in.
+It pins `v2.8_e002` so later editions cannot change the result.
+
+```python
+from bookshelf import Bookshelf
+
+with Bookshelf(auth=None) as bs:
+    book = bs.book("primap-hist", "v2.8", edition=2)
+    australia = book["by_country"].as_df(
+        filters={"region": "AUS"}, year_min=2020, year_max=2025, server_side=True
+    )
+    print(australia.head())
+```
+
+The columns are years.
+Check the unit, gas, sector and scenario before comparing rows.
+The country-reported and third-party scenarios are alternative estimates.
 
 ## Consuming published data
 
