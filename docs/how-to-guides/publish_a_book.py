@@ -85,7 +85,7 @@ bs = RecordingBookshelf(
 # Volume updates merge named discovery fields and preserve the others.
 # To change a volume licence, pass `discovery=models.VolumeDiscoveryInput(license="CC-BY-4.0")`
 # to `bs.update_volume` after importing `models` from `bookshelf`.
-# Confirm the rights first. This does not rewrite a published book’s licence.
+# Confirm the rights first. Published books retain their original licence.
 # Creating needs WRITE and deleting needs ADMIN,
 # so a credential can create a volume it is not able to remove.
 #
