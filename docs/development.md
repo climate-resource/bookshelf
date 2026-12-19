@@ -22,6 +22,34 @@ Run mypy from `packages/bookshelf`, so its nested configuration applies.
 
 Keep `--group test` on any direct pytest run, because it carries the test-only dependencies.
 
+## Quick check: record and validate an example
+
+This records the `simple` example into a local bundle and validates it.
+It needs no network and no Bookshelf credentials, and it publishes nothing.
+
+Recording needs the `publish` extra, so set up the environment with it and activate it:
+
+```bash
+uv sync --package bookshelf --extra publish
+source .venv/bin/activate
+```
+
+Then run these two commands from the root of the SDK checkout:
+
+<!-- docs-record-example -->
+```bash
+bookshelf record examples/simple/build.py --recipe examples/simple/bookshelf.yaml --book v1.0.0 --bundle build/simple-bundle
+bookshelf validate build/simple-bundle
+```
+
+The build file is named, because a relative notebook in the recipe resolves against the working directory.
+Recording derives provenance from git, so run it from a clone rather than an exported tree.
+`build/` is ignored by git.
+`bookshelf record` refuses to overwrite a bundle, so delete `build/simple-bundle` before running it again.
+
+`packages/bookshelf/tests/test_docs_record.py` runs exactly these two commands in CI,
+so keep the `docs-record-example` marker above the block when editing it.
+
 ## Bundle goldens
 
 `packages/bookshelf/tests/test_bundle_golden.py` records a fixture build
