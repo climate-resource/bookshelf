@@ -482,7 +482,7 @@ Options:
 
 ### `bookshelf volume update`
 
-Update a volume's metadata. Each field given replaces what is there, and the licence is fixed.
+Update the named fields of a volume. Use the Python discovery argument for licence changes.
 
 ```console
 $ bookshelf volume update [OPTIONS] {name}

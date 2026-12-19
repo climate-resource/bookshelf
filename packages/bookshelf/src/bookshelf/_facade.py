@@ -121,7 +121,7 @@ def _volume_update(
 ) -> models.VolumeUpdate:
     """Build a patch carrying only the fields the caller named.
 
-    The licence has no parameter here, because it is fixed at creation and this never changes it.
+    Pass a licence through discovery. Unspecified discovery fields survive the merge.
     """
     fields: dict[str, Any] = {}
     if metadata is not None:
@@ -533,7 +533,7 @@ class Bookshelf:
     ) -> models.VolumeResponse:
         """Update a volume's metadata, replacing each field named and leaving the rest alone.
 
-        The licence is fixed at creation and cannot be changed here.
+        Pass a new licence in ``discovery`` to merge it with the existing profile.
         A field can be changed but not cleared, because an omitted one stays off the wire.
         """
         return self._client.update_volume(

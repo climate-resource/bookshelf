@@ -4,8 +4,11 @@ Navigation specification
 See https://oprypin.github.io/mkdocs-literate-nav/
 -->
 * [Bookshelf](index.md)
+* [Plot a series](tutorials.md)
+* [Publish a feedstock](feedstock.md)
+* [Review a correction](review.md)
 * [Getting Started](getting_started.md)
-* [Authentication](authentication.md)
+* [Authentication and access](authentication.md)
 * [Configuration](configuration.md)
 * [Command line](cli.md)
 * [Addressing](addressing.md)
@@ -17,7 +20,8 @@ See https://oprypin.github.io/mkdocs-literate-nav/
     * [Reading asynchronously](how-to-guides/read_asynchronously.py)
     * [Publishing a book](how-to-guides/publish_a_book.py)
     * [Cataloguing external data](how-to-guides/catalogue_external_data.py)
-* [Tutorials](tutorials.md)
+* [Migrate a producer](migrate-producer.md)
+* [Producer and service patterns](patterns.md)
 * Further background
     * [Explanation](explanation.md)
     * [The recipe format](explanation/recipe-format.md)
