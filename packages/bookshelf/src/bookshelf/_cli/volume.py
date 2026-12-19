@@ -132,7 +132,7 @@ def volume_update(
     ),
     json_output: bool = typer.Option(False, "--json", help="Emit the volume as JSON."),
 ) -> None:
-    """Update a volume's metadata. Each field given replaces what is there, and the licence is fixed."""
+    """Update the named fields of a volume. Use the Python discovery argument for licence changes."""
     with command_errors():
         document = _metadata(metadata)
         authors = _people_from_names(author)
