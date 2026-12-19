@@ -105,3 +105,28 @@ uv pip install /tmp/bookshelf-dist/bookshelf-*.whl
 The sdist carries the source and the licence, not the tests.
 The public test suite uses local transports and fixtures.
 Backend contract tests live with the platform.
+
+## Check a recorded build offline
+
+From the repository root after setup, with the publishing extra installed and a fresh output directory, run:
+
+<!-- offline-record -->
+```bash
+bookshelf record examples/simple/build.py --recipe examples/simple/bookshelf.yaml --book v1.0.0 --bundle example-bundle
+bookshelf validate example-bundle
+```
+
+Both commands should exit successfully.
+The example uses local values and does not publish.
+The SDK test suite runs these lines from this page.
+
+## Review documentation with a change
+
+| Owner | Review when | Verify |
+| --- | --- | --- |
+| Reader API maintainer | Selection or addressing changes | Read the tutorial and check its returned shape. |
+| Publisher maintainer | Recipes, validation or release behaviour changes | Run the offline check and compare the correction example. |
+| Authentication maintainer | Credentials or organisation access changes | Check both sign-in paths and troubleshooting. |
+
+Run `make test-sdk` and `make docs-strict` before merging.
+For CLI changes regenerate the reference with `make cli-reference`.

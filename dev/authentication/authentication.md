@@ -178,3 +178,36 @@ It holds every stored login, one per deployment.
 
 The file format may change in any release, so do not read or write it yourself,
 instead use CLI helpers such as `bookshelf auth token` to access the contents.
+
+## Verify organisation access
+
+Ask an administrator for an invitation, the deployment URL and a known restricted book address.
+Confirm the grant covers that dataset.
+Use the invited email and choose the correct organisation in the browser.
+Set `BOOKSHELF_URL` to the deployment before signing in.
+
+```bash
+bookshelf auth login
+bookshelf auth whoami
+bookshelf show "<volume>@<version>_e001"
+```
+
+Substitute the actual address.
+Check the returned edition and expected files.
+An offline identity check or a public read cannot verify a private grant.
+
+For a scheduled read, have an administrator provision a client for the organisation and deployment.
+Use a clean job with no stored human login.
+Inject an approved short-lived `BOOKSHELF_TOKEN` from the job's secret store.
+Run the same `whoami` and `show` commands without the interactive login.
+See [Configuration](configuration.md) for credential sources.
+
+| Symptom | Next check |
+| --- | --- |
+| Wrong account | Check credential precedence and the selected organisation. |
+| Login works elsewhere | Confirm the deployment before signing in again. |
+| Rejected credential | Refresh the job token or renew the user login. An expired environment token can shadow a valid login. |
+| Missing book | Check spelling, edition and grant with its owner. An inaccessible book may look absent. |
+
+If still blocked, send support the time, SDK version, operation and a sanitised error.
+Never send tokens, credential files, signed links or private dataset names.
