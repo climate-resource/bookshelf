@@ -62,6 +62,25 @@ Expect validation to succeed before continuing.
 Inspect the recorded manifest, entry names, source hashes and visibility.
 A dry run does not assign an edition.
 
+## Check the destination
+
+Publishing a bundle requires an existing volume.
+Set `BOOKSHELF_URL` to your test deployment, sign in and run `bookshelf auth whoami`.
+Replace `TEST_VOLUME` below with the exact name from `bookshelf.yaml`.
+Run `bookshelf show TEST_VOLUME` and confirm the organisation before publishing.
+
+If your administrator has already provisioned the volume, skip creation.
+For a new volume, confirm the name is unused and the example licence applies.
+The following command creates a volume on the server.
+It requires write access, and deleting the volume later requires admin access.
+
+```bash
+bookshelf volume create TEST_VOLUME --licence CC-BY-4.0
+bookshelf show TEST_VOLUME
+```
+
+For the Python equivalent, see [Publishing a book](how-to-guides/publish_a_book.py).
+
 ## Choose one publication path
 
 **Linked repository.** Open a pull request.
@@ -70,8 +89,7 @@ The job needs GitHub OIDC with `id-token: write`.
 Review the platform’s preview comment, resolve failed checks and merge only after approval.
 Check the publication result before telling readers it is available.
 
-**Direct test publication.** Confirm `BOOKSHELF_URL` points at your test deployment.
-Run `bookshelf auth whoami` and confirm permission to publish there.
+**Direct test publication.** Confirm you have permission to publish to the test volume.
 Run `bookshelf publish candidate` once, then record the returned book address.
 Check it with `bookshelf show` and have a reader verify the entry.
 
