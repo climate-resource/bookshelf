@@ -60,7 +60,7 @@ from bookshelf._core.names import (
     validate_volume_name,
 )
 from bookshelf._generated import models
-from bookshelf._produce import helpers
+from bookshelf._produce import facade, helpers
 from bookshelf._produce.provenance import canonical_config_hash, derive_activity_id
 from bookshelf._produce.types import Role
 from bookshelf.publisher.reference import BookshelfReference, InvalidReferenceError
@@ -399,6 +399,16 @@ class BundleBook(BaseModel):
     """
     published: bool = False
     volume_discovery: dict[str, Any] | None = None
+
+    @property
+    def discovery_input(self) -> models.BookDiscoveryInput | None:
+        """The discovery profile replay sends, including the fields recorded separately."""
+        return facade.discovery_input(
+            self.discovery,
+            description=self.description,
+            license=self.license,
+            authors=self.authors,
+        )
 
     @property
     def volume_update(self) -> models.VolumeUpdate | None:
@@ -1104,8 +1114,8 @@ class Bundle:
         - a manifest read from disk states the book's ``processing``, and it matches the activity, and the activity's ``config_hash``
           is the digest of its parameters unless its ``activity_id`` is the one derived from them
         - every public figure records a nonblank ``alt_text``, because the platform refuses one without
-        - every resource's catalogue metadata is one the contract accepts,
-          so a caption or alt text over its limit is refused before any upload
+        - the volume, book and resource catalogue metadata meet the platform's contract,
+          so a citation, caption or alt text over its limit is refused before any upload
         - every pointer names a target the platform accepts, and has no bytes in the bundle
         - every managed resource records a ``size``, and its bytes are a regular file inside the bundle,
           are as long as the recorded ``size``, and still hash to the recorded hash,
@@ -1334,7 +1344,7 @@ class Bundle:
 
         A draft or resources-only bundle replays without :meth:`validate`,
         so replay calls this on its own to keep a hand-edited manifest from uploading first.
-        Raises :class:`InvalidBundleError` naming the volume or the first resource that fails.
+        Raises :class:`InvalidBundleError` naming the volume, book or first resource that fails.
         """
         book = self.manifest.book
         if book is not None:
@@ -1345,6 +1355,13 @@ class Bundle:
                 field = ".".join(str(part) for part in error["loc"]) or "volume_discovery"
                 raise InvalidBundleError(
                     f"volume {book.volume!r} records {field}, which the contract refuses: {error['msg']}"
+                ) from exc
+            try:
+                _ = book.discovery_input
+            except PydanticValidationError as exc:
+                raise InvalidBundleError(
+                    f"book {book.version!r} in volume {book.volume!r} has invalid discovery metadata: "
+                    f"{_describe(exc)}"
                 ) from exc
         for resource in self.manifest.resources:
             words = resource.caption is not None or resource.alt_text is not None

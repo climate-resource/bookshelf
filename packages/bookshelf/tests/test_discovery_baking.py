@@ -342,6 +342,19 @@ def test_a_volume_fact_the_contract_refuses_fails_before_any_request(tmp_path: P
     assert recorded == []
 
 
+def test_a_book_description_over_the_limit_fails_before_the_volume_patch(tmp_path: Path) -> None:
+    """A draft skips validate, but replay must still check the separately recorded description."""
+    recipe = _write(tmp_path, _RECIPE)
+    bundle = _record(recipe, tmp_path / "bundle", "v2.7")
+    bundle.require_framing().description = "x" * 5001
+
+    recorded: list[httpx.Request] = []
+    with pytest.raises(InvalidBundleError, match=r"book 'v2\.7'.*description.*at most 5000"):
+        _publish(bundle, recorded)
+
+    assert recorded == []
+
+
 @pytest.mark.parametrize(
     ("label", "version_body"),
     [
