@@ -415,8 +415,9 @@ A replayable book contains all the required information to later be streamed to 
 8. Every resource with `type: figure` and `visibility: public` records a nonblank `alt_text`.
    The platform refuses a public figure without one,
    so a replay would fail only after every byte had uploaded.
-9. Every resource's catalogue fields are ones the contract accepts.
-   A `caption` over 500 characters or an `alt_text` over 1000 fails here, for the same reason.
+9. The volume, book and resource catalogue fields meet the platform's contract.
+   For example, `bookshelf validate` rejects a book or resource `citation` over 2000 characters,
+   a figure `caption` over 500 or an `alt_text` over 1000.
 10. Every resource with `kind: pointer` names an `https` URL with a public host,
     reading a numeric host in any form a resolver accepts (such as `127.1` or `0x7f000001`)
     and `localhost` as the address they reach,

@@ -32,7 +32,6 @@ from bookshelf._core.client import BookshelfClient
 from bookshelf._core.errors import TransportError
 from bookshelf._facade import Bookshelf
 from bookshelf._generated import models
-from bookshelf._produce.facade import discovery_input
 from bookshelf._produce.serialise import SVG_CONTENT_TYPE, content_type_for
 from bookshelf._produce.uploads import DEFAULT_UPLOAD_WORKERS, run_uploads, upload_bytes
 from bookshelf.publisher.bundle import (
@@ -87,15 +86,7 @@ def _book(book: BundleBook) -> models.ReplayBook:
         visibility=models.Visibility(book.visibility),
         entries=[_entry(entry) for entry in book.entries],
         published=book.published,
-        **stated(
-            metadata=book.metadata,
-            discovery=discovery_input(
-                book.discovery,
-                description=book.description,
-                license=book.license,
-                authors=book.authors,
-            ),
-        ),
+        **stated(metadata=book.metadata, discovery=book.discovery_input),
     )
 
 

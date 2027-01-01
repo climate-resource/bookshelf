@@ -141,6 +141,44 @@ def test_validate_renders_a_refused_bundle_with_its_remedy(make_bundle: BundleFa
     assert "bookshelf record" in _plain(result.stderr)
 
 
+@pytest.mark.parametrize("owner", ["book", "resource"])
+def test_validate_refuses_a_citation_over_the_contract_limit(
+    make_bundle: BundleFactory, owner: str
+) -> None:
+    bundle = make_bundle()
+    citation = "x" * 2001
+    if owner == "book":
+        bundle.require_framing().discovery = {"citation": citation}
+        subject = "book 'v1.0.0'"
+    else:
+        bundle.manifest.resources[0].citation = citation
+        subject = "resource 'entry-0'"
+    bundle.write()
+
+    result = runner.invoke(app, ["validate", str(bundle.root)])
+
+    assert result.exit_code == EXIT_INVALID_BUNDLE
+    message = " ".join(_plain(result.stderr).split())
+    assert subject in message
+    assert "citation" in message
+    assert "at most 2000 characters" in message
+    assert "bookshelf record" in message
+
+
+def test_validate_accepts_book_and_resource_citations_at_the_limit(
+    make_bundle: BundleFactory,
+) -> None:
+    bundle = make_bundle()
+    citation = "é" * 2000
+    bundle.require_framing().discovery = {"citation": citation}
+    bundle.manifest.resources[0].citation = citation
+    bundle.write()
+
+    result = runner.invoke(app, ["validate", str(bundle.root)])
+
+    assert result.exit_code == EXIT_OK
+
+
 def test_validate_reports_absent_resource_bytes_as_an_invalid_bundle(
     make_bundle: BundleFactory,
 ) -> None:
